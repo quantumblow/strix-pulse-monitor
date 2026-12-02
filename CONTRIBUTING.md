@@ -11,8 +11,9 @@ all kinds are welcome: bug reports, documentation, translations, and code.
   security-relevant path, add or update a test and explain the reasoning.
 - **Keep dependencies few and vetted.** Prefer the standard library and mature, audited
   components over new third-party packages.
-- **Cross-platform.** Keep Windows and Linux behavior in sync; guard platform-specific
-  code and degrade gracefully.
+- **Cross-platform.** Keep Windows, Linux and macOS behavior in sync; guard platform-specific
+  code and degrade gracefully. Put OS decisions in `pulse_platform.py` rather than scattering
+  `sys.platform`/`os.name` checks through the UI.
 
 ## Development
 

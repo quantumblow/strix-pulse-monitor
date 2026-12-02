@@ -19,12 +19,20 @@ jobs:
           python-version: '3.11'
 
       - name: Syntax check
-        run: python -m py_compile pulse_monitor.py
+        run: python -m py_compile pulse_monitor.py pulse_platform.py strix_i18n.py
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt pytest
+
+      - name: Tests (offscreen Qt)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests -q
 
       - name: Static security scan (bandit)
         run: |
           pip install bandit
-          bandit -q -r pulse_monitor.py || true
+          bandit -q -r pulse_monitor.py pulse_platform.py || true
 
       - name: Build .deb
         run: bash linux/build-deb.sh 0.0.0-ci
@@ -33,3 +41,41 @@ jobs:
         with:
           name: strix-pulse-monitor-deb
           path: dist/*.deb
+
+  macos:
+    name: Test on macOS (Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pytest
+
+      - name: Syntax check
+        run: python -m py_compile pulse_monitor.py pulse_platform.py strix_i18n.py
+
+      - name: Tests (offscreen Qt)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests -q
+
+  macos-build:
+    name: Build macOS .app (ad-hoc)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build .app + DMG
+        run: bash macos/build.sh 0.0.0
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strix-pulse-monitor-dmg
+          path: macos/dist/*.dmg
+          if-no-files-found: error
