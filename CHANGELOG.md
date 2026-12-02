@@ -25,6 +25,11 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
   with unit tests that run on every platform.
 
 ### Changed
+- First launch now starts **always on top** on Windows, Linux and macOS. An
+  existing saved `on_top: false` (desktop layer) is preserved.
+- README is now Chinese-first (`README.md`) with an English copy
+  (`README.en.md`), credits to the original project and a fork-vs-upstream
+  summary.
 - Linux/macOS no longer share an `os.name != "nt"` branch: macOS has its own
   configuration, autostart and window-layering paths. Windows and Linux
   behaviour is unchanged.

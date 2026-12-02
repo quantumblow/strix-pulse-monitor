@@ -61,7 +61,8 @@ require it.
   running interpreter/app path. It takes effect at the next login.
 - Tray menu: the menu-bar icon is a template image; single-click opens the menu
   (use **Show / Hide** there — clicking the icon itself no longer toggles the
-  widget).
+  widget). The widget starts always on top; turn the toggle off for the
+  normal-level desktop mode.
 
 ## Icon
 
