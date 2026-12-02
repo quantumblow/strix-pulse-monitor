@@ -326,3 +326,26 @@ def test_scale_and_position_restore_after_reload(widget, qapp):
         w2.hide()
         w2.deleteLater()
         qapp.processEvents()
+
+
+def test_default_starts_on_top(widget):
+    """A fresh profile floats above normal windows on every platform."""
+    assert widget.on_top is True
+    assert widget.windowFlags() & Qt.WindowStaysOnTopHint
+
+
+def test_saved_desktop_layer_is_kept(qapp, monkeypatch, tmp_path):
+    """on_top=false from an older run is not overwritten by the new default."""
+    cfg = tmp_path / "settings.json"
+    cfg.write_text('{"on_top": false}', encoding="utf-8")
+    monkeypatch.setattr(pm, "CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(pm, "CONFIG_FILE", str(cfg))
+    w = pm.PulseWidget()
+    try:
+        assert w.on_top is False
+        assert not (w.windowFlags() & Qt.WindowStaysOnTopHint)
+    finally:
+        w.tray.hide()
+        w.hide()
+        w.deleteLater()
+        qapp.processEvents()

@@ -977,7 +977,9 @@ class PulseWidget(QWidget):
         saved_lang = self.settings.get("lang")
         _TR.set(saved_lang if saved_lang in LANG_CODES else detect_os_lang())
         self.pinned = self.settings.get("pinned", False)
-        self.on_top = self.settings.get("on_top", False)
+        # First run starts pinned above other windows on all three platforms.
+        # A saved on_top=false (the user chose the desktop layer) is respected.
+        self.on_top = self.settings.get("on_top", True)
         # macOS/Linux use the login entry as the source of truth; Windows keeps
         # the historical settings value (registry is written by frozen builds).
         self.autostart = platform_support.autostart_enabled(
@@ -999,10 +1001,9 @@ class PulseWidget(QWidget):
         self._zoom_timer.timeout.connect(self._zoom_tick)
 
         self.setWindowTitle(APP_NAME)
-        # Desktop widget: sit at the BOTTOM of the z-order by default, so
-        # normal windows cover it; "on top" floats it above everything instead.
-        # macOS has no bottom hint, so pulse_platform maps "off" to a normal-
-        # level NSPanel and "on" to the always-on-top window level.
+        # Default: float above normal windows. The tray/menu toggle switches to
+        # the desktop layer (bottom hint on Windows/Linux, normal-level NSPanel
+        # on macOS); an existing saved on_top=false keeps that choice.
         self.setWindowFlags(platform_support.window_flags(self.on_top))
         self.setAttribute(Qt.WA_TranslucentBackground)
         platform_support.apply_platform_window_attributes(self)
