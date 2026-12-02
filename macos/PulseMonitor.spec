@@ -7,6 +7,7 @@ block_cipher = None
 VERSION = os.environ.get("PULSE_VERSION", "1.0.4")
 # CFBundleVersion must be numeric (e.g. "1.0.4", not "1.0.4-beta.1").
 BUNDLE_VERSION = ".".join(re.findall(r"\d+", VERSION)[:3]) or "0"
+ICON = "PulseMonitor.icns" if os.path.exists("PulseMonitor.icns") else None
 
 a = Analysis(
     ['../pulse_monitor.py'],
@@ -47,7 +48,7 @@ coll = COLLECT(
 app = BUNDLE(
     coll,
     name='Strix Pulse Monitor.app',
-    icon=None,              # add a .icns here once the icon is generated
+    icon=ICON,
     bundle_identifier='com.strix.pulsemonitor',
     info_plist={
         # Menu-bar agent: no Dock icon and no application menu bar.

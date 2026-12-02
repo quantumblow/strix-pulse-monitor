@@ -18,6 +18,11 @@ fi
 python3 -m pip install --upgrade pip
 python3 -m pip install -r "$REPO/requirements.txt" pyinstaller
 
+# The .icns is committed; regenerate it (via Qt + iconutil) if it is missing.
+if [[ ! -f PulseMonitor.icns ]]; then
+    python3 make_icon.py
+fi
+
 PULSE_VERSION="$VERSION" python3 -m PyInstaller --noconfirm --clean \
     PulseMonitor.spec
 
