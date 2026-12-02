@@ -8,15 +8,16 @@ how to turn on code signing later. It applies to all repositories in the
 
 Every tagged release (`git tag v1.0.0 && git push --tags`) runs `release.yml`, which:
 
-1. builds the Windows artifact **and** the Linux `.deb`,
-2. writes a single **`SHA256SUMS`** covering *every* artifact (Windows + Linux),
+1. builds the Windows artifact, the Linux `.deb`, and (when the job succeeds) the macOS `.dmg`,
+2. writes a single **`SHA256SUMS`** covering *every* artifact (Windows + Linux + macOS),
 3. attaches a **GitHub build-provenance attestation** (SLSA Build Level 2) to each
    artifact, and
 4. publishes them all to the GitHub Release.
 
 Builds are **not yet code-signed with a paid certificate**. That is disclosed
-plainly on the website's `/security` page. Integrity and origin are proven by the
-checksum + attestation instead:
+plainly on the website's `/security` page. The macOS `.app` is **ad-hoc signed**
+(so it runs locally and has a valid seal) but **not notarized**. Integrity and
+origin are proven by the checksum + attestation instead:
 
 ```
 # integrity (any user)
@@ -41,6 +42,16 @@ gh attestation verify Strix-Inspector-Setup.exe --repo strix-tool/strix-inspecto
 Unsigned PyInstaller `.exe` files also draw a handful of antivirus **false positives**
 (bootloader/packer heuristics + low reputation). Signing meaningfully reduces these,
 which is the strongest reason to sign once it's free.
+
+## macOS: ad-hoc now, notarization later
+
+`macos/build.sh` builds the `.app` and applies an **ad-hoc** signature
+(`codesign --sign -`). That is enough for local use and for the CI DMG, but a
+downloaded artifact still trips Gatekeeper's "unidentified developer" prompt.
+A warning-free public build needs a **Developer ID Application** certificate and
+notarization (`notarytool` + `stapler`), which requires a paid Apple Developer
+Program membership (~$99/yr). Until then, the install docs explain the
+Right-click → Open / Privacy & Security → Open Anyway flow.
 
 ## Recommended path: SignPath Foundation (free for OSS)
 
