@@ -12,6 +12,7 @@ mkdir -p "$ROOT/DEBIAN" "$ROOT/opt/$PKG" "$ROOT/usr/bin" \
          "$ROOT/usr/share/doc/$PKG"
 
 install -m 0644 "$REPO/pulse_monitor.py" "$ROOT/opt/$PKG/pulse_monitor.py"
+install -m 0644 "$REPO/pulse_platform.py" "$ROOT/opt/$PKG/pulse_platform.py"
 install -m 0644 "$REPO/strix_i18n.py"    "$ROOT/opt/$PKG/strix_i18n.py"
 # Bundled UI translations (13 languages).
 mkdir -p "$ROOT/opt/$PKG/i18n"

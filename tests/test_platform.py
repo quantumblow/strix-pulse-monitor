@@ -1,0 +1,196 @@
+"""Unit tests for the platform seam.
+
+These run on every OS: OS-specific behaviour is selected by monkeypatching the
+``pulse_platform`` constants, and filesystem/psutil calls are redirected to
+temporary paths or fakes.  The macOS window-manager behaviour itself still
+needs the manual M4 pass (see tests/README.md).
+"""
+
+import os
+import plistlib
+import sys
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("PySide6")
+
+from PySide6.QtCore import Qt                                    # noqa: E402
+
+import pulse_platform as pp                                      # noqa: E402
+import strix_i18n                                                # noqa: E402
+
+
+def test_config_dir_honours_override(monkeypatch, tmp_path):
+    target = tmp_path / "cfg"
+    monkeypatch.setenv("PULSE_CONFIG_DIR", str(target))
+    assert pp.config_dir() == str(target)
+
+
+def test_config_dir_macos_application_support(monkeypatch):
+    monkeypatch.delenv("PULSE_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp.os.path, "expanduser",
+                        lambda p: p.replace("~", "/Users/tester"))
+    assert pp.config_dir() == os.path.join(
+        "/Users/tester", "Library", "Application Support", "PulseMonitor")
+
+
+def test_linux_autostart_entry_quotes_paths():
+    entry = pp.linux_autostart_entry(
+        ["/usr/bin/python3", "/home/me/My App/pulse_monitor.py"])
+    assert "Type=Application" in entry
+    assert 'Exec="/usr/bin/python3" "/home/me/My App/pulse_monitor.py"' in entry
+    assert "X-GNOME-Autostart-enabled=true" in entry
+
+
+def test_linux_autostart_written_and_removed(monkeypatch, tmp_path):
+    script = tmp_path / "pulse_monitor.py"
+    script.write_text("", encoding="utf-8")
+    path = tmp_path / "autostart.desktop"
+    monkeypatch.setenv("PULSE_AUTOSTART_PATH", str(path))
+    monkeypatch.setattr(pp, "IS_WINDOWS", False)
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+
+    pp.ensure_autostart(True, str(script))
+    text = path.read_text(encoding="utf-8")
+    assert str(script) in text
+    assert os.path.abspath(sys.executable) in text
+
+    pp.ensure_autostart(False, str(script))
+    assert not path.exists()
+
+
+def test_macos_launch_agent_written_and_removed(monkeypatch, tmp_path):
+    script = tmp_path / "pulse_monitor.py"
+    script.write_text("", encoding="utf-8")
+    path = tmp_path / "LaunchAgents" / (pp.MACOS_LAUNCH_AGENT_LABEL + ".plist")
+    monkeypatch.setenv("PULSE_AUTOSTART_PATH", str(path))
+    monkeypatch.setattr(pp, "IS_WINDOWS", False)
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+
+    pp.ensure_autostart(True, str(script))
+    payload = plistlib.loads(path.read_bytes())
+    assert payload["Label"] == pp.MACOS_LAUNCH_AGENT_LABEL
+    assert payload["ProgramArguments"] == [
+        os.path.abspath(sys.executable), str(script)]
+    assert payload["RunAtLoad"] is True
+    assert payload["KeepAlive"] is False
+
+    pp.ensure_autostart(False, str(script))
+    assert not path.exists()
+
+
+def test_autostart_state_uses_entry_file_off_windows(monkeypatch, tmp_path):
+    path = tmp_path / "entry"
+    monkeypatch.setenv("PULSE_AUTOSTART_PATH", str(path))
+    monkeypatch.setattr(pp, "IS_WINDOWS", False)
+    assert pp.autostart_enabled(True) is False
+    path.write_text("", encoding="utf-8")
+    assert pp.autostart_enabled(False) is True
+
+
+@pytest.mark.parametrize("text, expected", [
+    ('"PerformanceStatistics" = {"Device Utilization %"=12,}', 12.0),
+    ('"Device Utilization %" = 250', 100.0),
+    ('"Renderer Utilization %"=37', 37.0),
+    ('"Device Utilization %"="42"', 42.0),
+    ('"PerformanceStatistics" = {"Device Utilization %"=0}', 0.0),
+    ('"PerformanceStatistics" = {}', None),
+    ("", None),
+])
+def test_parse_mac_gpu_percent(text, expected):
+    assert pp.parse_mac_gpu_percent(text) == expected
+
+
+def test_macos_disk_totals_skip_apfs_system_volumes(monkeypatch):
+    parts = [
+        SimpleNamespace(mountpoint="/", fstype="apfs", opts="rw"),
+        SimpleNamespace(mountpoint="/System/Volumes/Data", fstype="apfs",
+                        opts="rw"),
+        SimpleNamespace(mountpoint="/Volumes/External", fstype="hfs", opts="rw"),
+    ]
+    seen = []
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp.psutil, "disk_partitions",
+                        lambda all=False: parts)
+
+    def fake_usage(mountpoint):
+        seen.append(mountpoint)
+        return SimpleNamespace(total=100, used=40)
+
+    monkeypatch.setattr(pp.psutil, "disk_usage", fake_usage)
+    total, used = pp.disk_usage_totals()
+    assert seen == ["/", "/Volumes/External"]
+    assert (total, used) == (200, 80)
+
+
+def test_macos_net_totals_exclude_virtual_interfaces(monkeypatch):
+    counters = {
+        "en0": SimpleNamespace(bytes_recv=100, bytes_sent=50),
+        "utun3": SimpleNamespace(bytes_recv=1000, bytes_sent=1000),
+        "lo0": SimpleNamespace(bytes_recv=5, bytes_sent=5),
+        "awdl0": SimpleNamespace(bytes_recv=7, bytes_sent=7),
+    }
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp.psutil, "net_io_counters",
+                        lambda pernic=False: counters)
+    assert pp.net_io_totals() == (100, 50)
+
+
+def test_non_macos_net_totals_use_aggregate(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    monkeypatch.setattr(
+        pp.psutil, "net_io_counters",
+        lambda: SimpleNamespace(bytes_recv=11, bytes_sent=22))
+    assert pp.net_io_totals() == (11, 22)
+
+
+def test_macos_window_flags_have_no_bottom_hint(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    off = pp.window_flags(False)
+    assert not (off & Qt.WindowStaysOnBottomHint)
+    assert not (off & Qt.WindowStaysOnTopHint)
+    assert off & Qt.Tool
+
+    on = pp.window_flags(True)
+    assert on & Qt.WindowStaysOnTopHint
+    assert not (on & Qt.WindowStaysOnBottomHint)
+
+
+def test_non_macos_window_flags_keep_bottom_hint(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    off = pp.window_flags(False)
+    assert off & Qt.WindowStaysOnBottomHint
+    assert not (off & Qt.WindowStaysOnTopHint)
+
+
+def test_tray_trigger_only_toggles_off_macos(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    assert pp.tray_trigger_toggles_visibility() is False
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    assert pp.tray_trigger_toggles_visibility() is True
+
+
+def test_apple_language_string_parser():
+    sample = '(\n    "zh-Hans-CN",\n    "en-CN"\n)'
+    assert strix_i18n._first_apple_language(sample) == "zh-Hans-CN"
+    assert strix_i18n._first_apple_language("") == ""
+
+
+def test_macos_language_tag_maps_to_supported_code(monkeypatch):
+    monkeypatch.setattr(strix_i18n.sys, "platform", "darwin")
+    monkeypatch.setattr(strix_i18n, "_macos_preferred_language",
+                        lambda: "zh-Hans-CN")
+    assert strix_i18n.detect_os_lang() == "zh-CN"
+
+
+def test_windows_autostart_uses_settings_value(monkeypatch):
+    monkeypatch.setattr(pp, "IS_WINDOWS", True)
+    assert pp.autostart_enabled(True) is True
+    assert pp.autostart_enabled(False) is False
+
+
+def test_macos_cpu_freq_is_omitted(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    assert pp.cpu_freq_text() == ""
