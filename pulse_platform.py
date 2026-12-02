@@ -254,6 +254,44 @@ def apply_stacking(widget, on_top: bool) -> None:
         widget.show()
 
 
+def lower_macos_window(widget) -> bool:
+    """Put a macOS tool window at NSNormalWindowLevel (desktop-widget mode).
+
+    Qt creates Qt.Tool windows at NSFloatingWindowLevel and only lowers them
+    when the application deactivates.  At startup that leaves the card above
+    other apps until the user clicks one; setting the level explicitly gives
+    the same result immediately.  Soft-fails (returns False) if the native
+    Objective-C call is unavailable.
+    """
+    if not IS_MACOS:
+        return False
+    try:
+        import ctypes
+        import ctypes.util
+
+        lib = ctypes.CDLL(ctypes.util.find_library("objc")
+                          or "/usr/lib/libobjc.A.dylib")
+        lib.sel_registerName.restype = ctypes.c_void_p
+        lib.sel_registerName.argtypes = [ctypes.c_char_p]
+        send = lib.objc_msgSend
+        get_window = ctypes.cast(
+            send, ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p,
+                                   ctypes.c_void_p))
+        set_level = ctypes.cast(
+            send, ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p,
+                                   ctypes.c_long))
+        view = ctypes.c_void_p(int(widget.winId()))
+        if not view.value:
+            return False
+        window = get_window(view, lib.sel_registerName(b"window"))
+        if not window:
+            return False
+        set_level(window, lib.sel_registerName(b"setLevel:"), 0)
+        return True
+    except Exception:
+        return False
+
+
 def tray_trigger_toggles_visibility() -> bool:
     """macOS opens the context menu on click and also emits Trigger.
 
@@ -357,6 +395,7 @@ def net_io_totals() -> tuple[int, int]:
 _MAC_GPU_UTIL = re.compile(r'"Device Utilization %"\s*=\s*"?(\d+)"?')
 _MAC_GPU_UTIL_FALLBACK = re.compile(
     r'"Renderer Utilization %"\s*=\s*"?(\d+)"?')
+_MAC_GPU_MEM = re.compile(r'"In use system memory"\s*=\s*"?(\d+)"?')
 
 
 def parse_mac_gpu_percent(output: str) -> float | None:
@@ -381,22 +420,45 @@ def mac_gpu_available() -> bool:
     return IS_MACOS and os.path.isfile(MAC_IOREG)
 
 
-def read_mac_gpu_percent() -> float | None:
-    """Unprivileged GPU utilisation sample via ioreg, or None.
+def parse_mac_gpu_memory_bytes(output: str) -> int | None:
+    """Bytes of unified memory currently allocated to the GPU, or None.
+
+    This is Apple's "In use system memory" counter, not a dedicated VRAM
+    figure; the UI divides it by the machine's total unified memory.
+    """
+    match = _MAC_GPU_MEM.search(output or "")
+    if not match:
+        return None
+    try:
+        return max(0, int(match.group(1)))
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_mac_gpu_stats(output: str) -> tuple[float | None, int | None]:
+    return parse_mac_gpu_percent(output), parse_mac_gpu_memory_bytes(output)
+
+
+def read_mac_gpu_stats() -> tuple[float | None, int | None]:
+    """Unprivileged GPU (utilisation, unified memory bytes) sample via ioreg.
 
     ioreg is polled (a few dozen milliseconds) on the existing GPU daemon
     thread.  powermetrics would be the official source but requires root,
     which this app deliberately never asks for.
     """
     if not mac_gpu_available():
-        return None
+        return None, None
     try:
         out = subprocess.run(
             [MAC_IOREG, "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"],
             capture_output=True, text=True, timeout=3,
         )
     except (OSError, subprocess.SubprocessError):
-        return None
+        return None, None
     if out.returncode != 0:
-        return None
-    return parse_mac_gpu_percent(out.stdout)
+        return None, None
+    return parse_mac_gpu_stats(out.stdout)
+
+
+def read_mac_gpu_percent() -> float | None:
+    return read_mac_gpu_stats()[0]

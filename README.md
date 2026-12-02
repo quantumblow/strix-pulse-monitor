@@ -23,7 +23,8 @@ Part of the open-source **[Strix Advanced Tools](https://github.com/strix-tool)*
 - **GPU support:** NVIDIA via `nvidia-smi` (utilisation **and VRAM used/total**); on Windows,
   Intel/AMD via GPU performance counters (utilisation only); on **Linux, AMD via sysfs**
   (`gpu_busy_percent` + `mem_info_vram_*`, no root); on **macOS, Apple Silicon via ioreg**
-  (utilisation only, no root — unified memory has no separate VRAM figure). Falls back to N/A
+  (utilisation plus unified GPU memory used/total when the registry reports it, no root —
+  there is no dedicated VRAM figure). Falls back to N/A
   gracefully.
 - Position, size/zoom and pin state saved and restored between runs.
 - **About dialog** — the tray and widget menus show the running version and a

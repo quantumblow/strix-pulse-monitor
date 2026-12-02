@@ -51,8 +51,9 @@ notarization notes.
   (`IOAccelerator` → `PerformanceStatistics` → `Device Utilization %`) by
   `/usr/sbin/ioreg`. No root is required. The source is undocumented and poll
   based; if the key is absent the GPU row shows **N/A**.
-- Apple Silicon uses **unified memory**, so the app shows GPU utilisation only,
-  not a separate VRAM figure.
+- Apple Silicon uses **unified memory**: when ioreg reports `In use system memory`,
+  the row shows that GPU allocation next to the percentage (used/total system
+  RAM). It is not a dedicated VRAM figure.
 - `powermetrics` would be the official source but requires root, so the app
   deliberately does not use it.
 

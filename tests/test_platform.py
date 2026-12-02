@@ -194,3 +194,24 @@ def test_windows_autostart_uses_settings_value(monkeypatch):
 def test_macos_cpu_freq_is_omitted(monkeypatch):
     monkeypatch.setattr(pp, "IS_MACOS", True)
     assert pp.cpu_freq_text() == ""
+
+
+@pytest.mark.parametrize("text, expected", [
+    ('"PerformanceStatistics" = {"In use system memory"=1073741824,}', 1073741824),
+    ('"In use system memory" = 0', 0),
+    ('"In use system memory"="123"', 123),
+    ('"PerformanceStatistics" = {}', None),
+])
+def test_parse_mac_gpu_memory_bytes(text, expected):
+    assert pp.parse_mac_gpu_memory_bytes(text) == expected
+
+
+def test_parse_mac_gpu_stats_returns_both_values():
+    text = ('"PerformanceStatistics" = {"Device Utilization %"=12,'
+            '"In use system memory"=1048576}')
+    assert pp.parse_mac_gpu_stats(text) == (12.0, 1048576)
+
+
+def test_lower_macos_window_is_noop_off_macos(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    assert pp.lower_macos_window(object()) is False
