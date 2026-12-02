@@ -297,10 +297,16 @@ class GpuReader:
             time.sleep(self._interval)
 
     def _read_macgpu(self):
-        # Unified memory: ioreg can report "In use system memory", but that is
-        # not dedicated VRAM, so the macOS row shows utilisation only.
-        self.percent = platform_support.read_mac_gpu_percent()
+        # Unified memory: "In use system memory" is the GPU's allocation from
+        # the shared pool, not dedicated VRAM.  Show it as used/total RAM only
+        # when ioreg reports it; otherwise the row keeps just the percentage.
+        percent, used_bytes = platform_support.read_mac_gpu_stats()
+        self.percent = percent
         self.vram = None
+        if used_bytes is not None:
+            total_gb = psutil.virtual_memory().total / 1024 ** 3
+            if total_gb > 0:
+                self.vram = (used_bytes / 1024 ** 3, total_gb)
 
     def _read_amdgpu(self):
         with open(self._amd_path, "r") as f:
@@ -1273,7 +1279,9 @@ class PulseWidget(QWidget):
         if g is None:
             gpu_tip = "GPU N/A"
         elif vram:
-            gpu_tip = f"GPU {g:.0f}%   VRAM {human_vram(vram[0], vram[1])}"
+            mem_label = ("GPU MEM" if platform_support.IS_MACOS else "VRAM")
+            gpu_tip = (f"GPU {g:.0f}%   "
+                       f"{mem_label} {human_vram(vram[0], vram[1])}")
         else:
             gpu_tip = f"GPU {g:.0f}%"
         self.tray.setToolTip(
@@ -1468,8 +1476,17 @@ class PulseWidget(QWidget):
         # macOS and other platforms use the Qt flag path.
         if not self._sync_stacking():
             platform_support.apply_stacking(self, self.on_top)
+        if platform_support.IS_MACOS and not self.on_top:
+            # Qt.Tool starts at the floating level; drop it to the normal level
+            # immediately instead of waiting for the next app deactivation.
+            QTimer.singleShot(0, self._macos_lower_level)
+            QTimer.singleShot(250, self._macos_lower_level)
         self.act_top.setChecked(self.on_top)
         self._persist()
+
+    def _macos_lower_level(self):
+        if not self.on_top:
+            platform_support.lower_macos_window(self)
 
     def _sync_stacking(self) -> bool:
         """Apply the stacking state on X11 via EWMH; False elsewhere."""
@@ -1486,6 +1503,10 @@ class PulseWidget(QWidget):
         # A hidden window re-shown after a toggle must get its state re-applied
         # once it is actually mapped; defer until the event loop runs again.
         QTimer.singleShot(0, self._sync_stacking)
+        if platform_support.IS_MACOS and not self.on_top:
+            # Same reason: Qt creates the tool window at the floating level.
+            QTimer.singleShot(0, self._macos_lower_level)
+            QTimer.singleShot(250, self._macos_lower_level)
 
     def toggle_autostart(self):
         self.autostart = not self.autostart

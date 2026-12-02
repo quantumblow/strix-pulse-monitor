@@ -43,8 +43,9 @@ remembered across launches.
 
 - **CPU / RAM / Storage** — percentage in use.
 - **GPU** — utilisation (the bar) from NVIDIA/AMD plus VRAM used/total next to it,
-  e.g. `8% 1.8/16G`; on macOS Apple Silicon it is utilisation only (unified
-  memory has no separate VRAM figure); **N/A** if no supported source.
+  e.g. `8% 1.8/16G`; on macOS Apple Silicon it is utilisation plus the unified
+  GPU memory allocation as used/total system RAM (not dedicated VRAM);
+  **N/A** if no supported source.
 - **NET** — live download / upload throughput.
 
 ## Settings
