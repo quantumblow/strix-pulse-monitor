@@ -22,6 +22,7 @@ import sys
 import psutil
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFontDatabase
+from PySide6.QtWidgets import QApplication
 
 # ---------------------------------------------------------------------------
 # OS detection
@@ -264,6 +265,11 @@ def lower_macos_window(widget) -> bool:
     Objective-C call is unavailable.
     """
     if not IS_MACOS:
+        return False
+    app = QApplication.instance()
+    if app is None or app.platformName() != "cocoa":
+        # winId() is only an NSView* on the Cocoa platform; calling objc with
+        # an offscreen/minimal window would be undefined behaviour.
         return False
     try:
         import ctypes
