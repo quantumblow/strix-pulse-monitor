@@ -45,7 +45,9 @@ fi
 
 echo
 echo "Built: $APP"
-[[ -f "$DMG" ]] && echo "DMG:   $DMG"
+if [[ -f "$DMG" ]]; then
+    echo "DMG:   $DMG"
+fi
 echo
 echo "Local run: open \"$APP\""
 echo "First launch of an unsigned/ad-hoc build: right-click -> Open, or"
