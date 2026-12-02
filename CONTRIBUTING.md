@@ -22,6 +22,12 @@ all kinds are welcome: bug reports, documentation, translations, and code.
 3. Run the test suite before opening a PR (see `tests/`).
 4. Match the surrounding code style; keep functions small and readable.
 
+## Releasing
+
+See [dev/docs/release-process.md](dev/docs/release-process.md) for the
+versioning policy, preflight checks, platform builds and the tag-driven
+release workflow.
+
 ## Reporting bugs
 
 Open an issue using the templates in `.github/ISSUE_TEMPLATE/`. Include your OS, how you

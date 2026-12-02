@@ -17,6 +17,9 @@ __pycache__/
 venv/
 env/
 
+# Local review notes; release/process docs under dev/docs are tracked.
+dev/docs/review_*.md
+
 # --- Editors / OS ---
 .vscode/
 .idea/
