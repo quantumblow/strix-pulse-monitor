@@ -1,7 +1,7 @@
 name: Release
 
 # Tag a version (git tag v1.0.0 && git push --tags) to build installers,
-# publish SHA256SUMS covering EVERY artifact (Windows + Linux), attach a
+# publish SHA256SUMS covering EVERY artifact (Windows + Linux + macOS), attach a
 # GitHub build-provenance attestation, and create the GitHub Release.
 
 on:
@@ -78,9 +78,34 @@ jobs:
           path: windows\Strix-Pulse-Monitor-Setup.exe
           if-no-files-found: error
 
+  macos:
+    name: Build macOS .dmg (ad-hoc)
+    runs-on: macos-15
+    # The app is not notarized yet. Keep the macOS build from blocking a
+    # Windows/Linux release while the port is being validated; the release job
+    # publishes the DMG when this job succeeds.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build .app + DMG
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          bash macos/build.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: macos/dist/*.dmg
+          if-no-files-found: error
+
   release:
     name: Checksums, provenance & publish
-    needs: [ linux, windows ]
+    needs: [ linux, windows, macos ]
+    # Publish as long as the established platforms built. The macOS artifact is
+    # optional until its signing/notarization story is finalized.
+    if: ${{ always() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

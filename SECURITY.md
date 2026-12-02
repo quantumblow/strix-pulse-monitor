@@ -14,8 +14,9 @@ Strix Pulse Monitor is a **local, read-only** desktop widget. It:
   the About dialog's GitHub mark only asks the default browser to open a fixed HTTPS
   URL, and never fetches anything itself;
 - requires **no elevation / admin**;
-- spawns **no shell** — the two subprocesses (`nvidia-smi`, and on Windows a
-  `Get-Counter` query) use fixed argument lists with no user input;
+- spawns **no shell** — the subprocesses (`nvidia-smi`, a Windows `Get-Counter`
+  query, macOS `/usr/sbin/ioreg`, and macOS `/usr/bin/defaults` for the preferred
+  UI language) use fixed argument lists with no user input;
 - uses **no dynamic code** (no `eval`/`exec`/`pickle`).
 
 ## Hardening
@@ -31,10 +32,16 @@ Strix Pulse Monitor is a **local, read-only** desktop widget. It:
 - **Linux GPU source is unprivileged** — it reads `gpu_busy_percent` from sysfs (no root,
   no extra tools). Intel GPUs (which need privileged tooling) degrade to N/A rather than
   requesting elevation.
+- **macOS GPU source is unprivileged** — it samples the IORegistry through
+  `/usr/sbin/ioreg` (no root, no `powermetrics`, no TCC permission). The LaunchAgent for
+  **Start on login** is a per-user `~/Library/LaunchAgents` plist written from fixed
+  arguments; it is never installed system-wide.
 
 ## Data & privacy
 
-The only file written is `settings.json` (window position + pin state) under
-`%APPDATA%\PulseMonitor` (Windows) or `~/.config/PulseMonitor` (Linux). No personal data,
+The only files written are `settings.json` (window position, scale, pin and language)
+and the optional login entry, under `%APPDATA%\PulseMonitor` (Windows),
+`~/.config/PulseMonitor` (Linux), or `~/Library/Application Support/PulseMonitor`
+and `~/Library/LaunchAgents/com.strix.pulsemonitor.plist` (macOS). No personal data,
 no telemetry, and the app itself sends nothing; the only outbound action is the browser
 opening the fixed GitHub URL when you click the logo in About.

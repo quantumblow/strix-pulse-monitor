@@ -1,14 +1,16 @@
 """
 PULSE — Personal Desktop System Monitor  (v2, security & stability audited)
-A Rainmeter-style, always-on-top, draggable desktop widget for Windows 11.
+A Rainmeter-style, always-on-top, draggable desktop widget for Windows, Linux
+and macOS.
 
 Features:
-  • Live CPU, GPU (utilisation + VRAM), RAM, Storage + network down/up traffic
+  • Live CPU, GPU (utilisation; VRAM where available), RAM, Storage + network
+    down/up traffic
   • Frameless glass design with painted soft shadow (no Qt effect glitches)
   • Drag anywhere to reposition, Pin (📌) to lock in place
   • Uniform 0.5×–4× window scaling: corner drag or Ctrl+wheel (10 %/notch),
     with text capped at 2× so a large card stays sharp
-  • Switch between always-on-top and desktop-level layering from the menus
+  • Switch between always-on-top and desktop-widget layering from the menus
   • Right-click context menu on the widget itself
   • Position, scale & settings persist atomically; restored position is
     clamped to the visible screen area (safe after monitor changes)
@@ -19,10 +21,11 @@ Security notes:
   • No network access, no elevated privileges required
   • All subprocess calls use fixed argument lists (no shell=True, no user input)
   • Settings file is validated on load; writes are atomic (temp + replace)
-  • Reads system counters only via psutil / nvidia-smi / Windows perf counters
+  • Reads system counters only via psutil / nvidia-smi / Windows perf counters /
+    AMD sysfs / macOS ioreg
 
 Requires: Python 3.10+, PySide6, psutil   (pip install -r requirements.txt)
-Run:      double-click run_pulse.bat  (or: pythonw pulse_monitor.py)
+Run:      python pulse_monitor.py  (or: pythonw pulse_monitor.py; macOS: ./macos/build.sh)
 """
 
 import base64
@@ -47,6 +50,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
 
 from strix_i18n import (Translator, LANGS, LANG_CODES, LANG_NAME,
                         detect_os_lang)
+import pulse_platform as platform_support
 
 # Module-wide translator. The saved/OS language is applied (in main() and again
 # in PulseWidget) BEFORE any widgets are built, so every user-facing string is
@@ -116,21 +120,16 @@ CONTENT_PAD_X = 16        # inner padding between the card edge and the content
 CONTENT_PAD_TOP = 12
 CONTENT_PAD_BOTTOM = 14
 
-if os.name == "nt":
-    CONFIG_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")),
-                              "PulseMonitor")
-else:
-    CONFIG_DIR = os.path.join(
-        os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-        "PulseMonitor")
+CONFIG_DIR = platform_support.config_dir()
 CONFIG_FILE = os.path.join(CONFIG_DIR, "settings.json")
 LOCK_FILE   = os.path.join(CONFIG_DIR, "pulse.lock")
+_SCRIPT_PATH = os.path.abspath(__file__)
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # Resolve PowerShell by ABSOLUTE path on Windows (defense-in-depth: never let a
 # hijacked %PATH% substitute a rogue powershell.exe). No-op elsewhere.
-if os.name == "nt":
+if platform_support.IS_WINDOWS:
     _POWERSHELL = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
                                "System32", "WindowsPowerShell", "v1.0",
                                "powershell.exe")
@@ -153,8 +152,13 @@ class GpuReader:
         self._nvsmi = None
         self._mode = self._detect()
         # PowerShell counter sampling is expensive; poll it less often. The
-        # NVIDIA CLI and the AMD sysfs read are cheap.
-        self._interval = 4.0 if self._mode == "wincounter" else 1.5
+        # NVIDIA CLI, the AMD sysfs read and ioreg are cheap.
+        if self._mode == "wincounter":
+            self._interval = 4.0
+        elif self._mode == "macgpu":
+            self._interval = 2.0
+        else:
+            self._interval = 1.5
         if self._mode:
             threading.Thread(target=self._loop, daemon=True).start()
 
@@ -185,7 +189,7 @@ class GpuReader:
         rp = os.path.realpath(p)
         if not os.path.isfile(rp):
             return None
-        if os.name == "nt":
+        if platform_support.IS_WINDOWS:
             return rp if GpuReader._win_under_trusted_root(rp) else None
         return rp if os.path.dirname(rp) in (
             "/usr/bin", "/bin", "/usr/local/bin", "/usr/local/nvidia/bin") else None
@@ -264,8 +268,11 @@ class GpuReader:
         self._nvsmi = self._find_nvidia_smi()
         if self._nvsmi:
             return "nvidia"
-        if os.name == "nt":
+        if platform_support.IS_WINDOWS:
             return "wincounter"
+        if platform_support.mac_gpu_available():
+            # Apple Silicon: unprivileged sample from IOAccelerator via ioreg.
+            return "macgpu"
         # Linux: AMD sysfs utilisation if present (Intel needs privileged tools,
         # so it degrades to N/A rather than requiring root).
         self._amd_path = self._amdgpu_busy_path()
@@ -280,12 +287,26 @@ class GpuReader:
                     self._read_nvidia()
                 elif self._mode == "amdgpu":
                     self._read_amdgpu()
+                elif self._mode == "macgpu":
+                    self._read_macgpu()
                 else:
                     self._read_windows_counter()
             except Exception:
                 self.percent = None
                 self.vram = None
             time.sleep(self._interval)
+
+    def _read_macgpu(self):
+        # Unified memory: "In use system memory" is the GPU's allocation from
+        # the shared pool, not dedicated VRAM.  Show it as used/total RAM only
+        # when ioreg reports it; otherwise the row keeps just the percentage.
+        percent, used_bytes = platform_support.read_mac_gpu_stats()
+        self.percent = percent
+        self.vram = None
+        if used_bytes is not None:
+            total_gb = psutil.virtual_memory().total / 1024 ** 3
+            if total_gb > 0:
+                self.vram = (used_bytes / 1024 ** 3, total_gb)
 
     def _read_amdgpu(self):
         with open(self._amd_path, "r") as f:
@@ -526,7 +547,7 @@ def _x11_set_stacking(win_id: int, on_top: bool) -> bool:
     portable EWMH way to do it. Returns False where X11/EWMH is unavailable
     (Windows, Wayland, headless platforms).
     """
-    if os.name == "nt" or not os.environ.get("DISPLAY"):
+    if not platform_support.IS_LINUX or not os.environ.get("DISPLAY"):
         return False
     if (os.environ.get("WAYLAND_DISPLAY")
             or os.environ.get("XDG_SESSION_TYPE") == "wayland"):
@@ -600,105 +621,6 @@ def _x11_set_stacking(win_id: int, on_top: bool) -> bool:
         return False
 
 
-def _linux_autostart_path() -> str:
-    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return os.path.join(base, "autostart", "strix-pulse-monitor.desktop")
-
-
-def _linux_autostart_exec() -> list[str]:
-    """Absolute command that starts this instance — never resolved via $PATH.
-
-    Run the interpreter this process already uses instead of the packaged
-    launcher: a login session commonly has a different PATH than the shell that
-    started the app (e.g. a conda Python), and the launcher's `python3` lookup
-    would then pick an interpreter without PySide6."""
-    if getattr(sys, "frozen", False):
-        return [os.path.abspath(sys.executable)]
-    script = os.path.abspath(__file__)
-    if os.path.isfile(script):
-        return [os.path.abspath(sys.executable), script]
-    return []
-
-
-def _desktop_quote(arg: str) -> str:
-    # .desktop Exec quoting: escape backslashes first, then double quotes.
-    return '"' + arg.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def _linux_autostart_entry() -> str | None:
-    argv = _linux_autostart_exec()
-    if not argv:
-        return None
-    return (
-        "[Desktop Entry]\n"
-        "Type=Application\n"
-        "Name=Strix Pulse Monitor\n"
-        "Comment=Always-on-top system monitor widget\n"
-        f"Exec={' '.join(_desktop_quote(a) for a in argv)}\n"
-        "Icon=strix-pulse-monitor\n"
-        "Terminal=false\n"
-        "Categories=Utility;System;Monitor;\n"
-        "X-GNOME-Autostart-enabled=true\n"
-    )
-
-
-def _write_linux_autostart(path: str, entry: str) -> None:
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(entry)
-    os.replace(tmp, path)
-
-
-def ensure_autostart(enable: bool):
-    """Enable/disable starting the widget at login.
-
-    Windows manages a per-user HKCU ...\\Run value (installed exe only); Linux
-    manages an XDG autostart drop-in. The app owns that drop-in: it is written
-    from the current interpreter when missing or out of date, so entries from
-    earlier versions (or install.sh --autostart) converge on a command that
-    also works with the login session's PATH. Wrapped so it can never break
-    startup."""
-    if os.name == "nt":
-        exe = sys.executable if getattr(sys, "frozen", False) else None
-        try:
-            import winreg
-            run_key = r"Software\Microsoft\Windows\CurrentVersion\Run"
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run_key, 0,
-                                winreg.KEY_SET_VALUE) as key:
-                if enable and exe:
-                    winreg.SetValueEx(key, "Strix Pulse Monitor", 0,
-                                      winreg.REG_SZ, f'"{exe}"')
-                else:
-                    try:
-                        winreg.DeleteValue(key, "Strix Pulse Monitor")
-                    except FileNotFoundError:
-                        pass
-        except Exception:
-            pass
-        return
-
-    try:
-        path = _linux_autostart_path()
-        if not enable:
-            os.unlink(path)
-            return
-        entry = _linux_autostart_entry()
-        if entry is None:
-            return
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                current = f.read()
-        except OSError:
-            current = None
-        if current != entry:
-            _write_linux_autostart(path, entry)
-    except FileNotFoundError:
-        pass
-    except Exception:
-        pass
-
-
 # ============================================================================
 # UI building blocks
 # ============================================================================
@@ -737,7 +659,7 @@ class MeterBar(QWidget):
         self.update()
 
     def _font(self, base_pt: float, weight=QFont.Normal) -> QFont:
-        f = QFont("Segoe UI")
+        f = QFont(platform_support.ui_font_family())
         f.setPointSizeF(scaled_point_size(base_pt, self.scale))
         f.setWeight(weight)
         return f
@@ -832,7 +754,7 @@ class NetRow(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         h, half = self.height(), self.width() / 2
-        f = QFont("Consolas")
+        f = QFont(platform_support.mono_font_family())
         f.setPointSizeF(scaled_point_size(9, self.scale))
         p.setFont(f)
         p.setPen(QColor(ACCENTS["DOWN"]))
@@ -936,7 +858,7 @@ def github_icon() -> QIcon:
         p.setBrush(QColor("#0C0E14"))
         p.drawEllipse(4, 4, 88, 88)
         p.setPen(QColor(TEXT_MAIN))
-        p.setFont(QFont("Segoe UI", 30, QFont.Bold))
+        p.setFont(QFont(platform_support.ui_font_family(), 30, QFont.Bold))
         p.drawText(pm.rect(), Qt.AlignCenter, "GH")
         p.end()
     return QIcon(pm)
@@ -1056,13 +978,11 @@ class PulseWidget(QWidget):
         _TR.set(saved_lang if saved_lang in LANG_CODES else detect_os_lang())
         self.pinned = self.settings.get("pinned", False)
         self.on_top = self.settings.get("on_top", False)
-        if os.name == "nt":
-            self.autostart = self.settings.get("autostart", True)
-        else:
-            # The XDG drop-in is the source of truth for the checkbox; it is
-            # regenerated from the running interpreter when out of date.
-            self.autostart = os.path.exists(_linux_autostart_path())
-        ensure_autostart(self.autostart)   # keep the login entry in sync
+        # macOS/Linux use the login entry as the source of truth; Windows keeps
+        # the historical settings value (registry is written by frozen builds).
+        self.autostart = platform_support.autostart_enabled(
+            self.settings.get("autostart", True))
+        platform_support.ensure_autostart(self.autostart, _SCRIPT_PATH)
         self.scale = clamp_scale(self.settings.get("scale", DEFAULT_SCALE))
         self._base_size = QSize(BASE_WIDTH, layout_metrics(1.0)["height"])
         self._drag_offset: QPoint | None = None
@@ -1081,17 +1001,17 @@ class PulseWidget(QWidget):
         self.setWindowTitle(APP_NAME)
         # Desktop widget: sit at the BOTTOM of the z-order by default, so
         # normal windows cover it; "on top" floats it above everything instead.
-        flags = Qt.FramelessWindowHint | Qt.Tool
-        flags |= (Qt.WindowStaysOnTopHint if self.on_top
-                  else Qt.WindowStaysOnBottomHint)
-        self.setWindowFlags(flags)
+        # macOS has no bottom hint, so pulse_platform maps "off" to a normal-
+        # level NSPanel and "on" to the always-on-top window level.
+        self.setWindowFlags(platform_support.window_flags(self.on_top))
         self.setAttribute(Qt.WA_TranslucentBackground)
+        platform_support.apply_platform_window_attributes(self)
         self.setMouseTracking(True)
         self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._show_context_menu)
 
         self.gpu = GpuReader()
-        self._last_net = psutil.net_io_counters()
+        self._last_net = platform_support.net_io_totals()
         self._last_t = time.monotonic()
         psutil.cpu_percent(interval=None)  # prime the counter
 
@@ -1130,13 +1050,14 @@ class PulseWidget(QWidget):
         header = QHBoxLayout()
         title = QLabel("PULSE")
         self._title = title
-        self._title_spec = ("Segoe UI", 10, QFont.Bold)
+        self._title_spec = (platform_support.ui_font_family(), 10, QFont.Bold)
         title.setStyleSheet(f"color:{TEXT_MAIN}; letter-spacing:4px;")
-        title.setFont(QFont("Segoe UI", 10, QFont.Bold))
+        title.setFont(QFont(platform_support.ui_font_family(), 10,
+                            QFont.Bold))
         self.sub = QLabel(_("system monitor"))
-        self._sub_spec = ("Segoe UI", 7, QFont.Normal)
+        self._sub_spec = (platform_support.ui_font_family(), 7, QFont.Normal)
         self.sub.setStyleSheet(f"color:{TEXT_DIM};")
-        self.sub.setFont(QFont("Segoe UI", 7))
+        self.sub.setFont(QFont(platform_support.ui_font_family(), 7))
 
         self.pin_btn = QPushButton()
         self.pin_btn.clicked.connect(self.toggle_pin)
@@ -1172,8 +1093,10 @@ class PulseWidget(QWidget):
 
         net_label = QLabel("NETWORK")
         self._net_label = net_label
-        self._net_spec = ("Segoe UI", 7, QFont.DemiBold)
-        net_label.setFont(QFont("Segoe UI", 7, QFont.DemiBold))
+        self._net_spec = (platform_support.ui_font_family(), 7,
+                          QFont.DemiBold)
+        net_label.setFont(QFont(platform_support.ui_font_family(), 7,
+                                QFont.DemiBold))
         net_label.setFixedHeight(NET_LABEL_H)
         net_label.setStyleSheet(
             f"color:{TEXT_DIM}; letter-spacing:2px; margin-top:4px;")
@@ -1318,11 +1241,7 @@ class PulseWidget(QWidget):
     # ---------------- data refresh ----------------
     def refresh(self):
         cpu = psutil.cpu_percent(interval=None)
-        try:
-            freq = psutil.cpu_freq()
-            freq_txt = f"{freq.current / 1000:.1f}GHz" if freq else ""
-        except Exception:
-            freq_txt = ""
+        freq_txt = platform_support.cpu_freq_text()
         self.cpu_bar.set(cpu, f"{cpu:4.0f}%  {freq_txt}")
 
         g, vram = self.gpu.percent, self.gpu.vram
@@ -1338,16 +1257,7 @@ class PulseWidget(QWidget):
         self.ram_bar.set(vm.percent,
                          f"{human_gb(vm.used)}/{human_gb(vm.total)}G")
 
-        total = used = 0
-        for part in psutil.disk_partitions(all=False):
-            if "cdrom" in part.opts or not part.fstype:
-                continue
-            try:
-                du = psutil.disk_usage(part.mountpoint)
-            except (PermissionError, OSError):
-                continue
-            total += du.total
-            used += du.used
+        total, used = platform_support.disk_usage_totals()
         if total:
             self.disk_bar.set(used / total * 100,
                               f"{human_gb(used)}/{human_gb(total)}G")
@@ -1359,17 +1269,19 @@ class PulseWidget(QWidget):
         self._sync_meter_columns()
 
         now = time.monotonic()
-        net = psutil.net_io_counters()
+        net_recv, net_sent = platform_support.net_io_totals()
         dt = max(now - self._last_t, 1e-6)
-        down = max(0.0, (net.bytes_recv - self._last_net.bytes_recv) / dt)
-        up = max(0.0, (net.bytes_sent - self._last_net.bytes_sent) / dt)
-        self._last_net, self._last_t = net, now
+        down = max(0.0, (net_recv - self._last_net[0]) / dt)
+        up = max(0.0, (net_sent - self._last_net[1]) / dt)
+        self._last_net, self._last_t = (net_recv, net_sent), now
         self.net_row.set(down, up)
 
         if g is None:
             gpu_tip = "GPU N/A"
         elif vram:
-            gpu_tip = f"GPU {g:.0f}%   VRAM {human_vram(vram[0], vram[1])}"
+            mem_label = ("GPU MEM" if platform_support.IS_MACOS else "VRAM")
+            gpu_tip = (f"GPU {g:.0f}%   "
+                       f"{mem_label} {human_vram(vram[0], vram[1])}")
         else:
             gpu_tip = f"GPU {g:.0f}%"
         self.tray.setToolTip(
@@ -1560,16 +1472,21 @@ class PulseWidget(QWidget):
     def toggle_on_top(self):
         self.on_top = not self.on_top
         # On X11, changing the window flags re-creates the native window and
-        # drops _NET_WM_STATE, so ask the WM through EWMH instead. Windows and
-        # other platforms use the Qt flag path.
+        # drops _NET_WM_STATE, so ask the WM through EWMH instead. Windows,
+        # macOS and other platforms use the Qt flag path.
         if not self._sync_stacking():
-            visible = self.isVisible()
-            self.setWindowFlag(Qt.WindowStaysOnBottomHint, not self.on_top)
-            self.setWindowFlag(Qt.WindowStaysOnTopHint, self.on_top)
-            if visible:
-                self.show()
+            platform_support.apply_stacking(self, self.on_top)
+        if platform_support.IS_MACOS and not self.on_top:
+            # Qt.Tool starts at the floating level; drop it to the normal level
+            # immediately instead of waiting for the next app deactivation.
+            QTimer.singleShot(0, self._macos_lower_level)
+            QTimer.singleShot(250, self._macos_lower_level)
         self.act_top.setChecked(self.on_top)
         self._persist()
+
+    def _macos_lower_level(self):
+        if not self.on_top:
+            platform_support.lower_macos_window(self)
 
     def _sync_stacking(self) -> bool:
         """Apply the stacking state on X11 via EWMH; False elsewhere."""
@@ -1586,10 +1503,14 @@ class PulseWidget(QWidget):
         # A hidden window re-shown after a toggle must get its state re-applied
         # once it is actually mapped; defer until the event loop runs again.
         QTimer.singleShot(0, self._sync_stacking)
+        if platform_support.IS_MACOS and not self.on_top:
+            # Same reason: Qt creates the tool window at the floating level.
+            QTimer.singleShot(0, self._macos_lower_level)
+            QTimer.singleShot(250, self._macos_lower_level)
 
     def toggle_autostart(self):
         self.autostart = not self.autostart
-        ensure_autostart(self.autostart)
+        platform_support.ensure_autostart(self.autostart, _SCRIPT_PATH)
         self.act_auto.setChecked(self.autostart)   # keep tray menu in sync
         self._persist()
 
@@ -1731,12 +1652,30 @@ class PulseWidget(QWidget):
         menu.addAction(self.act_quit)
 
         self.tray.setContextMenu(menu)
-        self.tray.activated.connect(
-            lambda r: self._toggle_visible()
-            if r == QSystemTrayIcon.Trigger else None)
+        if platform_support.tray_trigger_toggles_visibility():
+            self.tray.activated.connect(
+                lambda r: self._toggle_visible()
+                if r == QSystemTrayIcon.Trigger else None)
         self.tray.show()
 
     def _make_tray_icon(self) -> QIcon:
+        if platform_support.tray_icon_is_template():
+            # macOS menu bar: transparent, monochrome template image.  The
+            # system tints it for light/dark menu bars; a coloured icon would
+            # look like an opaque dark blob.
+            pm = QPixmap(44, 44)
+            pm.fill(Qt.transparent)
+            p = QPainter(pm)
+            p.setRenderHint(QPainter.Antialiasing)
+            p.setPen(QPen(QColor("#000000"), 3.5, Qt.SolidLine,
+                          Qt.RoundCap, Qt.RoundJoin))
+            p.drawPolyline([QPoint(6, 22), QPoint(14, 22), QPoint(18, 11),
+                            QPoint(24, 33), QPoint(28, 22), QPoint(38, 22)])
+            p.end()
+            icon = QIcon(pm)
+            icon.setIsMask(True)
+            return icon
+
         pm = QPixmap(64, 64)
         pm.fill(Qt.transparent)
         p = QPainter(pm)
