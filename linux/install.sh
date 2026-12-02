@@ -48,6 +48,7 @@ fi
 echo "==> Installing app to $APPDIR"
 mkdir -p "$APPDIR" "$BINDIR" "$DESKTOPDIR" "$ICONDIR"
 install -m 0644 "$REPO/pulse_monitor.py" "$APPDIR/pulse_monitor.py"
+install -m 0644 "$REPO/pulse_platform.py" "$APPDIR/pulse_platform.py"
 install -m 0644 "$REPO/strix_i18n.py"    "$APPDIR/strix_i18n.py"
 # Bundled UI translations (13 languages).
 mkdir -p "$APPDIR/i18n"
