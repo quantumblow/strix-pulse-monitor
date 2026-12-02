@@ -71,10 +71,11 @@ background item was disabled.
 
 ## Window layering on macOS
 
-macOS has no `WindowStaysOnBottomHint`. The **Always on top** toggle works as
-expected; with it off the card is a normal-level tool window: it stays visible
-on the desktop, but normal windows can cover it. It is not a true "below every
-window" desktop layer, and it is not pinned to every Space in this release.
+macOS has no `WindowStaysOnBottomHint`. The widget starts **always on top**; turn
+the **Always on top** toggle off to use the desktop layer. It then becomes a
+normal-level tool window: it stays visible on the desktop, but normal windows can
+cover it. It is not a true "below every window" desktop layer, and it is not
+pinned to every Space in this release.
 
 ## Files
 

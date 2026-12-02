@@ -1,8 +1,9 @@
 # Using Strix Pulse Monitor
 
-The widget appears as a small frameless card. It sits at desktop level by
-default, so normal windows cover it; switch it to "Always on top" to keep it
-above every other window.
+The widget appears as a small frameless card. On first launch it stays **always
+on top** on Windows, Linux and macOS; use the menu toggle to send it to the
+desktop layer (normal windows then cover it). A saved desktop-layer choice is
+remembered across launches.
 
 | Action | How |
 |---|---|
@@ -10,7 +11,7 @@ above every other window.
 | Resize it | Drag any of the four corners |
 | Zoom it | Ctrl + mouse wheel (eased, 10 % per notch) |
 | Pin / lock position | Click the pin button (locks moving; corner resizing still works) |
-| Float above / behind other windows | Right-click the widget or tray icon → "Always on top / bottom" (checked = floats above) |
+| Float above / desktop layer | Right-click the widget or tray icon → "Always on top / bottom" (checked = floats above; default on) |
 | Hide to tray | Click ✕ |
 | Show / hide again | Click the tray icon (on macOS, use the menu's **Show / Hide**) |
 | About / GitHub | Right-click the widget or tray icon → About (version + fork link) |
