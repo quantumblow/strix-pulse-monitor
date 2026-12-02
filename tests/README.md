@@ -48,3 +48,41 @@ XDG_CONFIG_HOME="$CFG" python3 pulse_monitor.py &
 5. **Screenshots** — `import -window <id> shot.png` then
    `convert shot.png -background '#343a46' -flatten shot-flat.png` (the card is
    translucent, so flatten it before sharing).
+
+## Manual macOS pass
+
+Run once on each test Mac (M4 Air and M4 Pro, macOS 15+) from a throw-away
+profile:
+
+```bash
+CFG=$(mktemp -d)
+PULSE_CONFIG_DIR="$CFG/PulseMonitor" \
+PULSE_AUTOSTART_PATH="$CFG/LaunchAgents/com.strix.pulsemonitor.plist" \
+python3 pulse_monitor.py
+```
+
+1. **Stays visible** — switch to another app; the widget must not disappear
+   (`Qt.Tool` + `WA_MacAlwaysShowToolWindow`). Switch back: position and scale
+   unchanged.
+2. **Stacking** — with **Always on top** off, another app's window should cover
+   the card after activating it; with the toggle on, the card stays above it.
+3. **Spaces / fullscreen** — switch Spaces, enter/leave fullscreen, open Mission
+   Control and Stage Manager. Note whether the card follows; all-Spaces
+   pinning is not part of the first release.
+4. **First click** — click the card while another app is active; it should start
+   dragging immediately, not just activate the app.
+5. **Tray** — the menu-bar icon is a monochrome template in light and dark menu
+   bars; clicking it opens the menu without hiding the widget. **Show / Hide**
+   works; **Start on login** writes the LaunchAgent plist.
+6. **Retina** — at default and scaled resolutions the card and text are sharp;
+   no double shadow or black corners.
+7. **Data** — compare CPU/RAM/disk/network with Activity Monitor; the disk total
+   is one APFS container (not twice); VPN traffic is not double-counted. GPU
+   shows a percentage under Metal load and **N/A** when `ioreg` has no
+   `Device Utilization %`.
+8. **LaunchAgent** — log out/in with **Start on login** enabled; the widget
+   starts. Disable it and confirm the plist is removed.
+9. **Gatekeeper** — download the DMG in a fresh user account; the documented
+   Right-click → Open / Open Anyway flow works.
+10. **Long run** — leave it running 8–24 h; no growth in memory or CPU from the
+    polling threads.

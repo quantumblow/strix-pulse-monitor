@@ -15,6 +15,8 @@ Dieses Modul ist bewusst abhängigkeitsfrei und über alle Python-Tools portabel
 import json
 import locale
 import os
+import re
+import subprocess
 import sys
 
 # (Code, muttersprachlicher Name) — dieselben 13 Sprachen wie auf der Website.
@@ -31,13 +33,40 @@ LANG_NAME = dict(LANGS)
 _PRIMARY = {"pt": "pt-BR", "zh": "zh-CN"}
 
 
+def _first_apple_language(text):
+    """First language tag from ``defaults read -g AppleLanguages`` output."""
+    match = re.search(r'"([^"]+)"', text or "")
+    return match.group(1) if match else ""
+
+
+def _macos_preferred_language():
+    """The user's preferred UI language, as seen by LaunchServices.
+
+    Finder-launched apps inherit no LANG/LC_ALL, so locale.getdefaultlocale()
+    would otherwise report English even on a Chinese or German Mac.
+    """
+    try:
+        out = subprocess.run(
+            ["/usr/bin/defaults", "read", "-g", "AppleLanguages"],
+            capture_output=True, text=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    if out.returncode != 0:
+        return ""
+    return _first_apple_language(out.stdout)
+
+
 def detect_os_lang(default="en"):
     """Ermittelt aus der Systemumgebung einen unserer Sprachcodes."""
     raw = ""
-    try:
-        raw = locale.getdefaultlocale()[0] or ""
-    except Exception:
-        raw = ""
+    if sys.platform == "darwin":
+        raw = _macos_preferred_language()
+    if not raw:
+        try:
+            raw = locale.getdefaultlocale()[0] or ""
+        except Exception:
+            raw = ""
     if not raw:
         for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
             val = os.environ.get(var, "")
@@ -64,7 +93,14 @@ def detect_os_lang(default="en"):
 
 def _app_dir():
     # Unter PyInstaller liegen die per --add-data gebündelten Dateien in _MEIPASS.
-    return getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    # In a PyInstaller 6 .app bundle they live in Contents/Resources while
+    # _MEIPASS points at Contents/Frameworks, so pick the candidate that
+    # actually contains i18n/ (source trees and onefile builds hit the first).
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    for candidate in (base, os.path.join(os.path.dirname(base), "Resources")):
+        if os.path.isdir(os.path.join(candidate, "i18n")):
+            return candidate
+    return base
 
 
 class Translator:

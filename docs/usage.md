@@ -12,12 +12,14 @@ above every other window.
 | Pin / lock position | Click the pin button (locks moving; corner resizing still works) |
 | Float above / behind other windows | Right-click the widget or tray icon → "Always on top / bottom" (checked = floats above) |
 | Hide to tray | Click ✕ |
-| Show / hide again | Click the tray icon |
+| Show / hide again | Click the tray icon (on macOS, use the menu's **Show / Hide**) |
 | About / GitHub | Right-click the widget or tray icon → About (version + fork link) |
 | Exit completely | Right-click the tray icon → Exit |
 
 > On a Wayland session the stacking hint is compositor-dependent; the X11
-> session applies it through EWMH.
+> session applies it through EWMH. On macOS there is no bottom hint: "off" is a
+> normal-level tool window (visible on the desktop, but normal windows can cover
+> it), while "on" stays above other windows even when the app is inactive.
 
 ## Window size and zoom
 
@@ -41,7 +43,9 @@ remembered across launches.
 
 - **CPU / RAM / Storage** — percentage in use.
 - **GPU** — utilisation (the bar) from NVIDIA/AMD plus VRAM used/total next to it,
-  e.g. `8% 1.8/16G`; **N/A** if no supported source.
+  e.g. `8% 1.8/16G`; on macOS Apple Silicon it is utilisation plus the unified
+  GPU memory allocation as used/total system RAM (not dedicated VRAM);
+  **N/A** if no supported source.
 - **NET** — live download / upload throughput.
 
 ## Settings
@@ -51,6 +55,7 @@ saved automatically and restored next launch:
 
 - **Windows:** `%APPDATA%\PulseMonitor\settings.json`
 - **Linux:** `~/.config/PulseMonitor/settings.json`
+- **macOS:** `~/Library/Application Support/PulseMonitor/settings.json`
 
 ## Customization
 
