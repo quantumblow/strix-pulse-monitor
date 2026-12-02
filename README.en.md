@@ -158,7 +158,7 @@ window, still visible on the desktop but coverable by normal windows.
 
 See [CHANGELOG.md](CHANGELOG.md). Recent highlights:
 
-- **v1.1.0**: macOS (Apple Silicon) support, on-top by default, unified-memory
+- **v1.1.0 (upcoming)**: macOS (Apple Silicon) support, on-top by default, unified-memory
   GPU reading, app icon.
 - **v1.0.4**: About dialog, longer meter tracks.
 - **v1.0.3**: 0.5×–4× window scaling, four-corner resize, 2× font cap.
