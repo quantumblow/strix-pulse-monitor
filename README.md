@@ -143,7 +143,7 @@ sudo ./linux/install.sh            # 加 --user 可仅当前用户
 
 完整记录见 [CHANGELOG.md](CHANGELOG.md)。近期重点：
 
-- **v1.1.0（即将发布）**：macOS（Apple Silicon）支持、默认置顶、统一内存 GPU 读数、App 图标。
+- **v1.1.0**：macOS（Apple Silicon）支持、默认置顶、统一内存 GPU 读数、App 图标。
 - **v1.0.4**：About 对话框、更长的仪表条。
 - **v1.0.3**：0.5×–4× 窗口缩放、四角拖拽、字体 2× 封顶。
 - **v1.0.2**：置顶 / 桌面层切换。

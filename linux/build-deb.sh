@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build a .deb for Strix Pulse Monitor.
-#   ./linux/build-deb.sh [VERSION]     (default 1.0.4)
+#   ./linux/build-deb.sh [VERSION]     (default 1.1.0)
 set -euo pipefail
-VERSION="${1:-1.0.4}"
+VERSION="${1:-1.1.0}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 PKG="strix-pulse-monitor"
 STAGE="$(mktemp -d)"; ROOT="$STAGE/pkg"

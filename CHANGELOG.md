@@ -5,6 +5,8 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-02
+
 ### Added
 - **macOS (Apple Silicon) support** — the widget runs natively with PySide6 as
   a menu-bar agent: `Qt.Tool` + `WA_MacAlwaysShowToolWindow` keeps it visible

@@ -21,9 +21,9 @@ source; build the `.app` below for the menu-bar-only experience.
 ## Build the app
 
 ```bash
-./macos/build.sh 1.0.4
+./macos/build.sh 1.1.0
 # -> macos/dist/Strix Pulse Monitor.app
-# -> macos/dist/Strix-Pulse-Monitor-1.0.4.dmg
+# -> macos/dist/Strix-Pulse-Monitor-1.1.0.dmg
 ```
 
 The script installs PySide6 and PyInstaller into the active Python
