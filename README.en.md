@@ -10,7 +10,7 @@
 
 [简体中文](README.md) | **English**
 
-![Strix Pulse Monitor screenshot](docs/screenshot.png)
+![Strix Pulse Monitor — current UI with GPU memory](docs/screenshot.png)
 
 ## Credits: the original project
 

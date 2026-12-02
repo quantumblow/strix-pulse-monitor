@@ -9,7 +9,7 @@
 
 **简体中文** | [English](README.en.md)
 
-![Strix Pulse Monitor 截图](docs/screenshot.png)
+![Strix Pulse Monitor 新 UI（含 GPU 显存读数）](docs/screenshot.png)
 
 ## 致谢：原仓库与作者
 
