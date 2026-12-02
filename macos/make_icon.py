@@ -13,8 +13,9 @@ import shutil
 import subprocess
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import (QColor, QImage, QLinearGradient, QPainter,
-                           QPainterPath, QPen, QRadialGradient)
+from PySide6.QtGui import (QColor, QGuiApplication, QImage,
+                           QLinearGradient, QPainter, QPainterPath, QPen,
+                           QRadialGradient)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICONSET = os.path.join(HERE, "icon.iconset")
@@ -133,6 +134,7 @@ def draw_small(size: int) -> QImage:
 
 def main() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QGuiApplication.instance() or QGuiApplication(["make-icon"])
     master = draw_master()
     shutil.rmtree(ICONSET, ignore_errors=True)
     os.makedirs(ICONSET, exist_ok=True)
