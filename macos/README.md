@@ -53,14 +53,31 @@ require it.
   included.
 - GPU utilisation: read from `ioreg`'s `IOAccelerator` statistics without root.
   This is an undocumented, poll-based source; if the key is unavailable the row
-  degrades to **N/A**. Apple Silicon uses unified memory, so the row shows
-  utilisation only (no VRAM figure).
+  degrades to **N/A**. Apple Silicon uses unified memory: when the registry
+  reports `In use system memory`, the row shows that allocation next to the
+  percentage (used/total system RAM). It is not a dedicated VRAM figure.
 - Start on login: a per-user LaunchAgent at
   `~/Library/LaunchAgents/com.strix.pulsemonitor.plist`, written from the
   running interpreter/app path. It takes effect at the next login.
 - Tray menu: the menu-bar icon is a template image; single-click opens the menu
   (use **Show / Hide** there — clicking the icon itself no longer toggles the
   widget).
+
+## Icon
+
+The `.app` icon is `PulseMonitor.icns`; its 1024 px master is
+`icon-master.png`. To redesign it, edit `make_icon.py` and run:
+
+```bash
+python3 macos/make_icon.py          # writes icon.iconset/ + icon-master.png
+# on macOS this also writes PulseMonitor.icns via iconutil.
+# elsewhere, compose the iconset manually:
+pip install icnsutil
+python3 -m icnsutil compose -f macos/PulseMonitor.icns \
+  macos/icon.iconset/*.png
+```
+
+macOS's `iconutil` is used automatically when `make_icon.py` runs there.
 
 ## Files
 

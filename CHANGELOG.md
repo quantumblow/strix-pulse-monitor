@@ -13,11 +13,13 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
   `~/Library/Application Support/PulseMonitor`, native system fonts and
   AppleLanguages-based UI language detection.
 - **macOS GPU utilisation** — unprivileged `ioreg` sampling of
-  `IOAccelerator` → `PerformanceStatistics` → `Device Utilization %`, with a
-  graceful **N/A** fallback. Unified memory is intentionally not reported as
-  VRAM.
+  `IOAccelerator` → `PerformanceStatistics` → `Device Utilization %`, plus the
+  unified-memory allocation (`In use system memory`) as used/total system RAM
+  when the registry reports it. Unified memory is not labelled as VRAM; the row
+  degrades to **N/A** when neither key is available.
 - **macOS packaging** — `macos/build.sh` + `PulseMonitor.spec` build an
-  `LSUIElement` `.app` and a DMG with an ad-hoc signature.
+  `LSUIElement` `.app` and a DMG with an ad-hoc signature. Includes a
+  Big Sur-style icon (`PulseMonitor.icns` + `make_icon.py` generator).
 - **Platform seam** — all OS-specific decisions moved into `pulse_platform.py`
   (`config_dir`, autostart, window flags, fonts, disk/network/GPU data sources),
   with unit tests that run on every platform.
@@ -31,6 +33,8 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
   interfaces.
 - macOS tray clicks no longer toggle visibility (the context menu opens on the
   same click); use the menu's **Show / Hide**.
+- macOS desktop-widget mode now drops to the normal window level immediately at
+  startup instead of floating above other apps until the first app switch.
 
 ## [1.0.4] - 2026-11-28
 
