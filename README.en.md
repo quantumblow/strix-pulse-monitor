@@ -133,7 +133,11 @@ window, still visible on the desktop but coverable by normal windows.
 - **macOS**: tick **Start on login** in the menu; this writes
   `~/Library/LaunchAgents/com.strix.pulsemonitor.plist` and takes effect at the
   next login.
-- **Windows**: put a shortcut in `shell:startup`, or use the installer option.
+- **Windows**: tick **Start on login** in the tray menu; this writes the
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` value and takes
+  effect at the next login. Do not also put a shortcut in `shell:startup` —
+  two entries start two copies and the second shows the "already running"
+  notice.
 - **Linux**: run `./linux/install.sh --user --autostart`, or use the tray menu.
 
 ## Requirements

@@ -4,7 +4,7 @@ import os
 import re
 
 block_cipher = None
-VERSION = os.environ.get("PULSE_VERSION", "1.1.0")
+VERSION = os.environ.get("PULSE_VERSION", "1.1.1")
 # CFBundleVersion must be numeric (e.g. "1.1.0", not "1.1.0-beta.1").
 BUNDLE_VERSION = ".".join(re.findall(r"\d+", VERSION)[:3]) or "0"
 ICON = "PulseMonitor.icns" if os.path.exists("PulseMonitor.icns") else None

@@ -4,8 +4,11 @@
 
 Download **`Strix-Pulse-Monitor-Setup.exe`** from
 [Releases](https://github.com/quantumblow/strix-pulse-monitor/releases) and run it. It is
-a **per-user** install (no admin prompt), creates Start-Menu/optional Desktop shortcuts,
-an optional "start with Windows" entry, and an uninstaller in **Apps & features**.
+a **per-user** install (no admin prompt), creates Start-Menu/optional Desktop shortcuts
+and an uninstaller in **Apps & features**. Start-on-login is managed by the app: tick
+**Start on login** in the tray menu (single HKCU `Run` entry). Upgrading from 1.1.0 or
+older removes the duplicate `shell:startup` shortcut that used to trigger an "already
+running" notice at every login.
 
 > Unsigned build → SmartScreen shows "unknown publisher" on first run. Choose
 > **More info → Run anyway**, or verify the SHA-256 against `SHA256SUMS` first. Do not

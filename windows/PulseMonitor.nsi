@@ -1,11 +1,16 @@
 ; Strix Pulse Monitor — per-user NSIS installer (setup wizard).
 ; Build the exe first (build.bat), then: makensis PulseMonitor.nsi
 ; Produces: Strix-Pulse-Monitor-Setup.exe
+;
+; Start-on-login is owned by the app (HKCU Run value, tray menu toggle), the
+; same way macOS uses a LaunchAgent.  The installer deliberately does NOT
+; create a Startup-folder shortcut: having both entries made Windows start two
+; copies at login and the second one showed "already running".
 
 Unicode true
 !define APP    "Strix Pulse Monitor"
 !ifndef VER
-!define VER    "1.1.0"
+!define VER    "1.1.1"
 !endif
 !define EXE    "Strix Pulse Monitor.exe"
 !define COMPANY "Strix Advanced Tools"
@@ -40,14 +45,14 @@ Section "Strix Pulse Monitor (required)" SecCore
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}" "Publisher" "${COMPANY}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}" "DisplayIcon" "$INSTDIR\pulse.ico"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}" "UninstallString" "$INSTDIR\Uninstall.exe"
+
+  ; Remove the duplicate Startup-folder shortcut created by 1.0.x-1.1.0
+  ; installers, so upgrading heals an existing double-login setup.
+  Delete "$SMSTARTUP\${APP}.lnk"
 SectionEnd
 
 Section "Desktop shortcut" SecDesktop
   CreateShortCut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\pulse.ico"
-SectionEnd
-
-Section "Start with Windows" SecAutostart
-  CreateShortCut "$SMSTARTUP\${APP}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\pulse.ico"
 SectionEnd
 
 Section "Uninstall"
@@ -61,4 +66,7 @@ Section "Uninstall"
   Delete "$SMSTARTUP\${APP}.lnk"
   RMDir  "$INSTDIR"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP}"
+  ; The app writes this value at runtime; the uninstaller must clear it or the
+  ; next login tries to start a deleted executable.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${APP}"
 SectionEnd

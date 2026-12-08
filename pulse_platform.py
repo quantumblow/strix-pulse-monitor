@@ -35,6 +35,8 @@ IS_LINUX = not IS_WINDOWS and not IS_MACOS       # Linux and other POSIX
 
 AUTOSTART_NAME = "Strix Pulse Monitor"
 MACOS_LAUNCH_AGENT_LABEL = "com.strix.pulsemonitor"
+WINDOWS_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+WINDOWS_STARTUP_SHORTCUT = AUTOSTART_NAME + ".lnk"
 
 MAC_IOREG = "/usr/sbin/ioreg"
 
@@ -79,14 +81,26 @@ def autostart_path() -> str | None:
     return os.path.join(base, "autostart", "strix-pulse-monitor.desktop")
 
 
+def windows_startup_shortcut_path() -> str:
+    """Legacy Startup-folder entry written by the installer before 1.1.1.
+
+    Kept only so ``ensure_autostart`` can delete it: the app owns the single
+    login entry (the HKCU Run value) on every platform.
+    """
+    base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "Microsoft", "Windows", "Start Menu", "Programs",
+                        "Startup", WINDOWS_STARTUP_SHORTCUT)
+
+
 def autostart_enabled(settings_value: bool) -> bool:
     """Source of truth for the checkbox.
 
-    Windows keeps the historical setting-driven value (the registry is only
-    written by an installed/frozen build); Linux and macOS use the entry file.
+    Windows reads the HKCU Run value (the setting only seeds the very first
+    run, so a fresh install still starts on login by default).  Linux and
+    macOS use the entry file.
     """
     if IS_WINDOWS:
-        return bool(settings_value)
+        return _windows_run_value() is not None or bool(settings_value)
     path = autostart_path()
     return bool(path and os.path.exists(path))
 
@@ -153,29 +167,80 @@ def _write_if_changed(path: str, data: bytes) -> None:
     os.replace(tmp, path)
 
 
-def _ensure_windows_autostart(enable: bool) -> None:
-    exe = sys.executable if getattr(sys, "frozen", False) else None
+def windows_autostart_command(script_path: str) -> str | None:
+    """Command line for the HKCU Run value, quoted for the Windows parser.
+
+    Frozen builds point at the executable; source runs use ``pythonw.exe`` plus
+    the script so a login launch does not flash a console window.  The same
+    interpreter/script pair is used by the Linux and macOS entries.
+    """
+    argv = app_argv(script_path)
+    if not argv:
+        return None
+    if not getattr(sys, "frozen", False):
+        directory = os.path.dirname(argv[0])
+        for name in ("pythonw.exe", "python.exe"):
+            candidate = os.path.join(directory, name)
+            if os.path.isfile(candidate):
+                argv[0] = candidate
+                break
+    return subprocess.list2cmdline(argv)
+
+
+def _windows_run_value() -> str | None:
+    """Current HKCU Run command, or None when the entry is missing."""
     try:
         import winreg
-        run_key = r"Software\Microsoft\Windows\CurrentVersion\Run"
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, run_key, 0,
-                            winreg.KEY_SET_VALUE) as key:
-            if enable and exe:
-                winreg.SetValueEx(key, AUTOSTART_NAME, 0,
-                                  winreg.REG_SZ, f'"{exe}"')
-            else:
-                try:
-                    winreg.DeleteValue(key, AUTOSTART_NAME)
-                except FileNotFoundError:
-                    pass
-    except Exception:
+    except ImportError:
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WINDOWS_RUN_KEY, 0,
+                            winreg.KEY_QUERY_VALUE) as key:
+            value, _ = winreg.QueryValueEx(key, AUTOSTART_NAME)
+    except OSError:
+        return None
+    return str(value)
+
+
+def _remove_legacy_windows_startup_shortcut() -> None:
+    try:
+        os.unlink(windows_startup_shortcut_path())
+    except OSError:
         pass
+
+
+def _ensure_windows_autostart(enable: bool, script_path: str) -> None:
+    try:
+        import winreg
+    except ImportError:
+        winreg = None
+    if winreg is not None:
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, WINDOWS_RUN_KEY, 0,
+                                winreg.KEY_SET_VALUE
+                                | winreg.KEY_QUERY_VALUE) as key:
+                if enable:
+                    command = windows_autostart_command(script_path)
+                    if command:
+                        winreg.SetValueEx(key, AUTOSTART_NAME, 0,
+                                          winreg.REG_SZ, command)
+                else:
+                    try:
+                        winreg.DeleteValue(key, AUTOSTART_NAME)
+                    except FileNotFoundError:
+                        pass
+        except Exception:
+            pass
+    # 1.0.x-1.1.0 installers also dropped a Startup-folder shortcut, so Windows
+    # started two copies at login and the second one hit the single-instance
+    # notice.  Remove it in both states: the Run value is the only entry.
+    _remove_legacy_windows_startup_shortcut()
 
 
 def ensure_autostart(enable: bool, script_path: str) -> None:
     """Create/remove the login entry.  Never raises: startup must not fail."""
     if IS_WINDOWS:
-        _ensure_windows_autostart(enable)
+        _ensure_windows_autostart(enable, script_path)
         return
 
     path = autostart_path()

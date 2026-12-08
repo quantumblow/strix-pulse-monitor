@@ -5,6 +5,25 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-08
+
+### Fixed
+- **Windows: false "already running" notice at every login/restart.** The setup
+  wizard created a `shell:startup` shortcut while the app also registered
+  itself under `HKCU\...\Run`, so Windows launched two copies and the second
+  one hit the single-instance guard. The HKCU Run value is now the only login
+  entry: the installer no longer creates the shortcut (and removes a leftover
+  one when upgrading), the tray toggle creates/removes the Run value and
+  deletes the legacy shortcut, and the checkbox reflects the registry instead
+  of the saved setting. macOS and Linux were already single-entry and are
+  unchanged.
+- **Uninstall leaves no login entry** — the uninstaller now deletes the
+  `HKCU\...\Run` value, so the next login no longer tries to start a deleted
+  executable.
+- **Source runs no longer delete the installed app's login entry** — a source
+  run registers `pythonw.exe` plus the script (matching the Linux/macOS
+  entries) instead of removing the Run value.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

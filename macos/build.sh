@@ -8,7 +8,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 REPO="$(cd .. && pwd)"
-VERSION="${1:-${PULSE_VERSION:-1.1.0}}"
+VERSION="${1:-${PULSE_VERSION:-1.1.1}}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
     echo "This script must run on macOS (codesign/hdiutil are required)." >&2

@@ -7,8 +7,10 @@ needs the manual M4 pass (see tests/README.md).
 """
 
 import os
+import pathlib
 import plistlib
 import sys
+import types
 from types import SimpleNamespace
 
 import pytest
@@ -55,7 +57,9 @@ def test_linux_autostart_written_and_removed(monkeypatch, tmp_path):
     pp.ensure_autostart(True, str(script))
     text = path.read_text(encoding="utf-8")
     assert str(script) in text
-    assert os.path.abspath(sys.executable) in text
+    # Quote the interpreter the same way the writer does: on Windows the
+    # backslashes are escaped for the .desktop Exec line.
+    assert pp._desktop_quote(os.path.abspath(sys.executable)) in text
 
     pp.ensure_autostart(False, str(script))
     assert not path.exists()
@@ -185,10 +189,105 @@ def test_macos_language_tag_maps_to_supported_code(monkeypatch):
     assert strix_i18n.detect_os_lang() == "zh-CN"
 
 
-def test_windows_autostart_uses_settings_value(monkeypatch):
+class _FakeWinreg(types.ModuleType):
+    """Minimal HKCU\\...\\Run stand-in for the Windows autostart tests."""
+
+    HKEY_CURRENT_USER = object()
+    REG_SZ = 1
+    KEY_SET_VALUE = 2
+    KEY_QUERY_VALUE = 4
+
+    def __init__(self):
+        super().__init__("winreg")
+        self.values = {}
+
+    def OpenKey(self, root, path, reserved, access):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        return False
+
+    def SetValueEx(self, key, name, reserved, kind, value):
+        self.values[name] = value
+
+    def QueryValueEx(self, key, name):
+        if name not in self.values:
+            raise FileNotFoundError(name)
+        return self.values[name], self.REG_SZ
+
+    def DeleteValue(self, key, name):
+        try:
+            del self.values[name]
+        except KeyError:
+            raise FileNotFoundError(name) from None
+
+
+def _windows_env(monkeypatch, tmp_path):
+    fake = _FakeWinreg()
+    monkeypatch.setitem(sys.modules, "winreg", fake)
     monkeypatch.setattr(pp, "IS_WINDOWS", True)
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    return fake
+
+
+def test_windows_autostart_uses_one_run_entry(monkeypatch, tmp_path):
+    fake = _windows_env(monkeypatch, tmp_path)
+    script = tmp_path / "pulse_monitor.py"
+    script.write_text("", encoding="utf-8")
+
+    shortcut = pathlib.Path(pp.windows_startup_shortcut_path())
+    shortcut.parent.mkdir(parents=True)
+    shortcut.write_text("legacy", encoding="utf-8")
+
+    # A fresh profile is seeded by the saved setting (default on).
     assert pp.autostart_enabled(True) is True
+    pp.ensure_autostart(True, str(script))
+
+    command = fake.values[pp.AUTOSTART_NAME]
+    assert str(script) in command
+    # The registry is authoritative once it exists, even if the setting is off.
+    assert pp.autostart_enabled(False) is True
+    # The installer's duplicate Startup-folder entry is gone.
+    assert not shortcut.exists()
+
+    # A stale command is rewritten rather than duplicated.
+    fake.values[pp.AUTOSTART_NAME] = '"C:\\Old\\Strix Pulse Monitor.exe"'
+    pp.ensure_autostart(True, str(script))
+    assert str(script) in fake.values[pp.AUTOSTART_NAME]
+
+    pp.ensure_autostart(False, str(script))
+    assert pp.AUTOSTART_NAME not in fake.values
     assert pp.autostart_enabled(False) is False
+    assert not shortcut.exists()
+
+
+def test_windows_autostart_command_quotes_frozen_exe(monkeypatch):
+    monkeypatch.setattr(pp.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(
+        pp, "app_argv",
+        lambda script: [r"C:\Program Files\Strix\Strix Pulse Monitor.exe"])
+    assert pp.windows_autostart_command("unused") == (
+        '"C:\\Program Files\\Strix\\Strix Pulse Monitor.exe"')
+    monkeypatch.setattr(pp.sys, "frozen", False, raising=False)
+
+
+def test_windows_autostart_command_prefers_pythonw(monkeypatch, tmp_path):
+    python = tmp_path / "python.exe"
+    pythonw = tmp_path / "pythonw.exe"
+    script = tmp_path / "pulse_monitor.py"
+    for path in (python, pythonw, script):
+        path.write_text("", encoding="utf-8")
+    monkeypatch.setattr(pp.sys, "frozen", False, raising=False)
+    monkeypatch.setattr(pp, "app_argv", lambda s: [str(python), str(script)])
+
+    command = pp.windows_autostart_command(str(script))
+    assert str(pythonw) in command
+    assert str(script) in command
+
 
 
 def test_macos_cpu_freq_is_omitted(monkeypatch):

@@ -59,7 +59,7 @@ import pulse_platform as platform_support
 # _("{app} is already running.", app=APP_NAME), keeping placeholder names
 # identical across all languages.
 APP_NAME = "Pulse Monitor"          # product name — brand, never translated
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 GITHUB_URL = "https://github.com/quantumblow/strix-pulse-monitor"
 ABOUT_SCALE = 1.5                   # About card is laid out at 1× then enlarged
 _TR = Translator()

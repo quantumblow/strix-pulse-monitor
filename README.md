@@ -118,7 +118,10 @@ sudo ./linux/install.sh            # 加 --user 可仅当前用户
 
 - **macOS**：托盘菜单勾选 **Start on login**，会写入
   `~/Library/LaunchAgents/com.strix.pulsemonitor.plist`，下次登录生效。
-- **Windows**：把应用快捷方式放进 `shell:startup`，或使用安装向导的选项。
+- **Windows**：托盘菜单勾选 **Start on login**，会写入
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，下次登录生效。
+  不要再把快捷方式放进 `shell:startup`：两条登记会让 Windows 启动两份，
+  第二份会提示“已在运行”。
 - **Linux**：`./linux/install.sh --user --autostart`，或在托盘菜单勾选。
 
 ## 系统要求
