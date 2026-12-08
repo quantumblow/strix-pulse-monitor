@@ -32,10 +32,13 @@ def test_config_dir_honours_override(monkeypatch, tmp_path):
 def test_config_dir_macos_application_support(monkeypatch):
     monkeypatch.delenv("PULSE_CONFIG_DIR", raising=False)
     monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp, "IS_WINDOWS", False)
     monkeypatch.setattr(pp.os.path, "expanduser",
                         lambda p: p.replace("~", "/Users/tester"))
-    assert pp.config_dir() == os.path.join(
+    expected = os.path.join(
         "/Users/tester", "Library", "Application Support", "PulseMonitor")
+    # os.path.join mixes separators on Windows; compare normalized paths.
+    assert os.path.normpath(pp.config_dir()) == os.path.normpath(expected)
 
 
 def test_linux_autostart_entry_quotes_paths():
@@ -56,9 +59,9 @@ def test_linux_autostart_written_and_removed(monkeypatch, tmp_path):
 
     pp.ensure_autostart(True, str(script))
     text = path.read_text(encoding="utf-8")
-    assert str(script) in text
-    # Quote the interpreter the same way the writer does: on Windows the
+    # Quote both paths the same way the writer does: on Windows the
     # backslashes are escaped for the .desktop Exec line.
+    assert pp._desktop_quote(str(script)) in text
     assert pp._desktop_quote(os.path.abspath(sys.executable)) in text
 
     pp.ensure_autostart(False, str(script))
