@@ -1762,7 +1762,13 @@ class PulseWidget(QWidget):
         return menu
 
     def _show_context_menu(self, pos):
-        self._build_context_menu().exec(self.mapToGlobal(pos))
+        menu = self._build_context_menu()
+        try:
+            menu.exec(self.mapToGlobal(pos))
+        finally:
+            # A fresh menu per right-click must not accumulate for the app's
+            # lifetime; exec() has returned, so it is safe to drop it.
+            menu.deleteLater()
 
     # ---------------- system tray ----------------
     def _build_tray(self):
