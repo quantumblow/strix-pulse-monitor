@@ -3,17 +3,14 @@
   "Hide to tray": "Свернуть в трей",
   "Language": "Язык",
   "Show / Hide": "Показать / Скрыть",
-  "Always on top / bottom": "Поверх / позади окон",
-  "Toggle Pin": "Закрепить / Открепить",
+  "Always on top": "Поверх всех окон",
   "Start on login": "Запускать при входе",
   "Exit": "Выход",
   "{app} is already running.\nCheck your system tray.": "{app} уже запущено.\nПроверьте системный трей.",
   "Unpin — allow dragging": "Открепить — разрешить перемещение",
   "Pin — lock position": "Закрепить — зафиксировать положение",
-  "Unpin": "Открепить",
   "Pin": "Закрепить",
   "About": "О программе",
-  "Version {version}": "Версия {version}",
   "Close": "Закрыть",
   "Open the GitHub repository": "Открыть репозиторий GitHub"
 }

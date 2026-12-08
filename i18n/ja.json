@@ -3,17 +3,14 @@
   "Hide to tray": "トレイに最小化",
   "Language": "言語",
   "Show / Hide": "表示 / 非表示",
-  "Always on top / bottom": "常に最前面 / 最背面",
-  "Toggle Pin": "固定の切り替え",
+  "Always on top": "常に最前面",
   "Start on login": "ログイン時に起動",
   "Exit": "終了",
   "{app} is already running.\nCheck your system tray.": "{app} は既に実行中です。\nシステムトレイを確認してください。",
   "Unpin — allow dragging": "固定を解除 — ドラッグを許可",
   "Pin — lock position": "固定 — 位置をロック",
-  "Unpin": "固定を解除",
   "Pin": "固定",
   "About": "バージョン情報",
-  "Version {version}": "バージョン {version}",
   "Close": "閉じる",
   "Open the GitHub repository": "GitHub リポジトリを開く"
 }

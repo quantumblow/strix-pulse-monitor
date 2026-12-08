@@ -39,14 +39,16 @@ import threading
 import time
 
 import psutil
-from PySide6.QtCore import (QElapsedTimer, QLockFile, QPoint, QRectF, QSize,
-                            Qt, QTimer, QUrl)
-from PySide6.QtGui import (QAction, QActionGroup, QColor, QCursor,
+from PySide6.QtCore import (QElapsedTimer, QLockFile, QPoint, QPointF, QRectF,
+                            QSize, Qt, QTimer, QUrl)
+from PySide6.QtGui import (QAction, QActionGroup, QBrush, QColor, QCursor,
                            QDesktopServices, QFont, QFontMetricsF, QIcon,
-                           QPainter, QPainterPath, QPen, QPixmap)
-from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QLabel,
-                               QLayout, QMenu, QMessageBox, QPushButton,
-                               QSystemTrayIcon, QVBoxLayout, QWidget)
+                           QLinearGradient, QPainter, QPainterPath, QPen,
+                           QPixmap)
+from PySide6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout,
+                               QLabel, QLayout, QMenu, QMessageBox,
+                               QPushButton, QSystemTrayIcon, QVBoxLayout,
+                               QWidget)
 
 from strix_i18n import (Translator, LANGS, LANG_CODES, LANG_NAME,
                         detect_os_lang)
@@ -869,13 +871,59 @@ def _open_url(url: str) -> bool:
     return QDesktopServices.openUrl(QUrl(url))
 
 
-class AboutDialog(QDialog):
-    """Modal About card: version and a clickable GitHub mark.
+class _Wordmark(QWidget):
+    """The PULSE wordmark, painted with a cyan→violet gradient and a halo.
 
-    The dialog is deliberately fixed-size: a resizable About box would only add
-    empty space (the type is fixed), and the previous fixed width allowed the
-    window manager to stretch only the height. It is laid out at a larger,
-    readable size instead.
+    Painted rather than styled: Qt style sheets cannot fill text with a
+    gradient, and the halo is what makes the brand read as a lit panel.
+    """
+
+    def __init__(self, text: str, pixel_size: int, spacing: float,
+                 parent=None):
+        super().__init__(parent)
+        self._text = text
+        self._font = QFont(platform_support.ui_font_family())
+        self._font.setPixelSize(max(1, int(pixel_size)))
+        self._font.setWeight(QFont.Black)
+        self._font.setLetterSpacing(QFont.AbsoluteSpacing, spacing)
+        metrics = QFontMetricsF(self._font)
+        self.setFixedHeight(int(metrics.height() + pixel_size * 0.34))
+        self.setMinimumWidth(int(metrics.horizontalAdvance(text)
+                                  + pixel_size * 1.2))
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHint(QPainter.TextAntialiasing)
+        metrics = QFontMetricsF(self._font)
+        width = metrics.horizontalAdvance(self._text)
+        x = (self.width() - width) / 2.0
+        baseline = (self.height() + metrics.ascent()
+                    - metrics.descent()) / 2.0
+        path = QPainterPath()
+        path.addText(QPointF(x, baseline), self._font, self._text)
+        # Two very transparent strokes behind the glyphs read as a soft glow.
+        size = float(self._font.pixelSize())
+        for pen_width, alpha in ((size * 0.30, 14), (size * 0.14, 26)):
+            painter.setPen(QPen(QColor(79, 195, 247, alpha), pen_width,
+                                Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            painter.setBrush(Qt.NoBrush)
+            painter.drawPath(path)
+        gradient = QLinearGradient(x, 0.0, x + width, 0.0)
+        gradient.setColorAt(0.0, QColor("#4FC3F7"))
+        gradient.setColorAt(0.55, QColor("#9BDCFF"))
+        gradient.setColorAt(1.0, QColor("#B388FF"))
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(QBrush(gradient))
+        painter.drawPath(path)
+
+
+class AboutDialog(QDialog):
+    """Modal About card: instrument-panel typography, version chip and GitHub.
+
+    Fixed size on purpose: the card is a poster, not a document window.  It
+    speaks the widget's visual language: dark glass, cyan→violet accents,
+    monospace metadata and HUD corner brackets.
     """
 
     def __init__(self, parent=None):
@@ -889,46 +937,101 @@ class AboutDialog(QDialog):
         def px(value: float) -> int:
             return max(1, int(value * k + 0.5))
 
+        mono = platform_support.mono_font_family()
         self.setStyleSheet(
-            "QDialog{background:#12141C;}"
-            "QLabel{color:#E8EAF0;}"
-            f"QLabel#brand{{color:#E8EAF0;font-size:{px(28)}px;"
-            f"font-weight:700;letter-spacing:{px(7)}px;}}"
-            f"QLabel#appInfo{{color:#9CA3AF;font-size:{px(15)}px;}}"
-            f"QLabel#repo{{color:#6B7280;font-size:{px(13)}px;}}"
-            f"QLabel#copyright{{color:#4B5563;font-size:{px(11)}px;}}"
-            "QPushButton#githubButton{background:transparent;border:none;"
-            f"border-radius:{px(34)}px;}}"
-            "QPushButton#githubButton:hover{background:rgba(255,255,255,0.08);}"
-            "QPushButton#closeButton{background:rgba(255,255,255,0.06);"
-            "color:#E8EAF0;border:none;"
-            f"border-radius:{px(7)}px;"
-            f"padding:{px(8)}px {px(28)}px;font-size:{px(13)}px;}}"
-            "QPushButton#closeButton:hover{background:rgba(255,255,255,0.14);}")
+            "QDialog{background:qlineargradient(x1:0,y1:0,x2:0.25,y2:1,"
+            "stop:0 #0C0F17,stop:0.55 #101420,stop:1 #141828);}"
+            "QLabel{color:#E8EAF0;background:transparent;}"
+            f"QLabel#eyebrow{{color:#5C6575;font-size:{px(9.4)}px;"
+            f"font-weight:600;letter-spacing:{px(2.4)}px;}}"
+            "QLabel#versionChip{color:#8BD8FF;"
+            "background:rgba(79,195,247,0.08);"
+            "border:1px solid rgba(79,195,247,0.42);"
+            f"border-radius:{px(3)}px;padding:{px(2)}px {px(9)}px;"
+            f"font-size:{px(9.6)}px;font-family:'{mono}';}}"
+            "QLabel#dot{background:#4FC3F7;border-radius:2px;}"
+            f"QLabel#name{{color:#F4F7FC;font-size:{px(16)}px;"
+            "font-weight:600;}"
+            f"QLabel#tagline{{color:#6B7280;font-size:{px(10.6)}px;}}"
+            f"QLabel#middot{{color:#39404E;font-size:{px(10.6)}px;}}"
+            f"QLabel#repo{{color:#6B7280;font-size:{px(9.4)}px;"
+            f"font-family:'{mono}';}}"
+            f"QLabel#footer{{color:#59616F;font-size:{px(8.4)}px;}}"
+            f"QLabel#license{{color:#4FC3F7;font-size:{px(8.4)}px;"
+            f"font-family:'{mono}';letter-spacing:{px(1.4)}px;}}"
+            "QPushButton#githubButton{background:rgba(255,255,255,0.04);"
+            "border:1px solid rgba(255,255,255,0.10);"
+            f"border-radius:{px(32)}px;}}"
+            "QPushButton#githubButton:hover{background:rgba(79,195,247,0.12);"
+            "border:1px solid rgba(79,195,247,0.55);}"
+            "QPushButton#closeButton{background:transparent;color:#C9CFDB;"
+            "border:1px solid rgba(255,255,255,0.20);"
+            f"border-radius:{px(5)}px;padding:{px(7)}px {px(28)}px;"
+            f"font-size:{px(10.2)}px;letter-spacing:{px(2.0)}px;}}"
+            "QPushButton#closeButton:hover{color:#FFFFFF;"
+            "border-color:rgba(79,195,247,0.65);"
+            "background:rgba(79,195,247,0.10);}"
+            "QFrame#underline{background:qlineargradient("
+            "x1:0,y1:0,x2:1,y2:0,stop:0 rgba(79,195,247,0),"
+            "stop:0.18 #4FC3F7,stop:0.82 #B388FF,"
+            "stop:1 rgba(179,136,255,0));border:none;}"
+            "QFrame#divider{background:rgba(255,255,255,0.07);border:none;}")
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(px(30), px(30), px(30), px(26))
-        root.setSpacing(px(5))
+        root.setContentsMargins(px(34), px(24), px(34), px(22))
+        root.setSpacing(0)
 
-        brand = QLabel("PULSE")
-        brand.setObjectName("brand")
-        brand.setAlignment(Qt.AlignCenter)
-        info = QLabel(f"{APP_NAME}  ·  "
-                      f"{_('Version {version}', version=APP_VERSION)}")
-        info.setObjectName("appInfo")
-        info.setAlignment(Qt.AlignCenter)
-        # Exposed for tests and for anyone who wants to read the shown version.
-        self.version_label = info
+        # ---- eyebrow: company mark on the left, version chip on the right
+        eyebrow = QHBoxLayout()
+        eyebrow.setSpacing(px(7))
+        dot = QLabel()
+        dot.setObjectName("dot")
+        dot.setFixedSize(px(6), px(6))
+        eyebrow.addWidget(dot)
+        company = QLabel("STRIX ADVANCED TOOLS")
+        company.setObjectName("eyebrow")
+        eyebrow.addWidget(company)
+        eyebrow.addStretch(1)
+        # Exposed for tests: the version chip.
+        self.version_label = QLabel(f"v{APP_VERSION}")
+        self.version_label.setObjectName("versionChip")
+        eyebrow.addWidget(self.version_label)
+        root.addLayout(eyebrow)
+        root.addSpacing(px(14))
 
-        root.addWidget(brand)
-        root.addWidget(info)
-        root.addSpacing(px(12))
+        # ---- wordmark with its light bar
+        self.wordmark = _Wordmark("PULSE", px(46), px(11))
+        root.addWidget(self.wordmark, alignment=Qt.AlignHCenter)
+        root.addSpacing(px(2))
+        underline = QFrame()
+        underline.setObjectName("underline")
+        underline.setFixedSize(px(120), px(2))
+        root.addWidget(underline, alignment=Qt.AlignHCenter)
+        root.addSpacing(px(13))
 
+        # ---- product name and role
+        name_row = QHBoxLayout()
+        name_row.setSpacing(px(8))
+        name_row.addStretch(1)
+        self.name_label = QLabel(APP_NAME)
+        self.name_label.setObjectName("name")
+        name_row.addWidget(self.name_label)
+        middot = QLabel("\u00b7")
+        middot.setObjectName("middot")
+        name_row.addWidget(middot)
+        tagline = QLabel(_("system monitor"))
+        tagline.setObjectName("tagline")
+        name_row.addWidget(tagline)
+        name_row.addStretch(1)
+        root.addLayout(name_row)
+        root.addSpacing(px(20))
+
+        # ---- GitHub mark and repository
         self.github_btn = QPushButton()
         self.github_btn.setObjectName("githubButton")
         self.github_btn.setIcon(github_icon())
-        self.github_btn.setIconSize(QSize(px(60), px(60)))
-        self.github_btn.setFixedSize(px(68), px(68))
+        self.github_btn.setIconSize(QSize(px(54), px(54)))
+        self.github_btn.setFixedSize(px(64), px(64))
         self.github_btn.setCursor(Qt.PointingHandCursor)
         self.github_btn.setAccessibleName("GitHub")
         self.github_btn.setAccessibleDescription(
@@ -936,23 +1039,37 @@ class AboutDialog(QDialog):
         self.github_btn.setToolTip(_("Open the GitHub repository"))
         self.github_btn.clicked.connect(self.open_github)
         root.addWidget(self.github_btn, alignment=Qt.AlignHCenter)
+        root.addSpacing(px(9))
 
         repo = QLabel(GITHUB_URL.removeprefix("https://"))
         repo.setObjectName("repo")
         repo.setAlignment(Qt.AlignCenter)
         repo.setTextInteractionFlags(Qt.TextSelectableByMouse)
         root.addWidget(repo)
-        copyright_label = QLabel("© 2026 Strix Advanced Tools")
-        copyright_label.setObjectName("copyright")
-        copyright_label.setAlignment(Qt.AlignCenter)
-        root.addWidget(copyright_label)
+        root.addSpacing(px(18))
+
+        divider = QFrame()
+        divider.setObjectName("divider")
+        divider.setFixedHeight(px(1))
+        root.addWidget(divider)
+        root.addSpacing(px(10))
+
+        footer = QHBoxLayout()
+        copyright_label = QLabel("\u00a9 2026 Strix Advanced Tools")
+        copyright_label.setObjectName("footer")
+        footer.addWidget(copyright_label)
+        footer.addStretch(1)
+        license_label = QLabel("MIT")
+        license_label.setObjectName("license")
+        footer.addWidget(license_label)
+        root.addLayout(footer)
+        root.addSpacing(px(18))
 
         close = QPushButton(_("Close"))
         close.setObjectName("closeButton")
         close.setCursor(Qt.PointingHandCursor)
         close.setDefault(True)
         close.clicked.connect(self.accept)
-        root.addSpacing(px(20))
         root.addWidget(close, alignment=Qt.AlignHCenter)
 
         # Lock both dimensions after the layout has measured itself: the old
@@ -960,6 +1077,29 @@ class AboutDialog(QDialog):
         self.setFixedWidth(px(460))
         self.adjustSize()
         self.setFixedSize(px(460), self.height())
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        width, height = self.width(), self.height()
+        # A hairline of accent light along the top edge.
+        glow = QLinearGradient(0, 0, width, 0)
+        glow.setColorAt(0.0, QColor(79, 195, 247, 0))
+        glow.setColorAt(0.30, QColor(79, 195, 247, 205))
+        glow.setColorAt(0.70, QColor(179, 136, 255, 205))
+        glow.setColorAt(1.0, QColor(179, 136, 255, 0))
+        painter.setPen(QPen(QBrush(glow), 1))
+        painter.drawLine(0, 0, width, 0)
+        # HUD corner brackets, kept faint so they frame without shouting.
+        inset, arm = 12, 20
+        painter.setPen(QPen(QColor(79, 195, 247, 95), 1.2))
+        for x, y, dx, dy in ((inset, inset, 1, 1),
+                             (width - inset, inset, -1, 1),
+                             (inset, height - inset, 1, -1),
+                             (width - inset, height - inset, -1, -1)):
+            painter.drawLine(x, y, x + dx * arm, y)
+            painter.drawLine(x, y, x, y + dy * arm)
 
     def open_github(self):
         _open_url(GITHUB_URL)
@@ -1468,6 +1608,8 @@ class PulseWidget(QWidget):
         self.pinned = not self.pinned
         self._update_pin_icon()
         self._apply_cursor()
+        if hasattr(self, "act_pin"):          # before the tray exists at import
+            self.act_pin.setChecked(self.pinned)
         self._persist()
 
     def toggle_on_top(self):
@@ -1582,8 +1724,8 @@ class PulseWidget(QWidget):
         self.close_btn.setToolTip(_("Hide to tray"))
         self._update_pin_icon()
         self.act_show.setText(_("Show / Hide"))
-        self.act_top.setText(_("Always on top / bottom"))
-        self.act_pin.setText(_("Toggle Pin"))
+        self.act_top.setText(_("Always on top"))
+        self.act_pin.setText(_("Pin"))
         self.act_auto.setText(_("Start on login"))
         self.act_about.setText(_("About"))
         self.act_quit.setText(_("Exit"))
@@ -1592,33 +1734,35 @@ class PulseWidget(QWidget):
             act.setChecked(code == _TR.lang)
 
     # ---------------- context menu ----------------
-    def _show_context_menu(self, pos):
+    def _build_context_menu(self) -> QMenu:
+        """The widget's right-click menu, built fresh so it is always in the
+        current language and reflects the live pin / stacking state."""
         menu = QMenu(self)
-        act_pin = menu.addAction(_("Unpin") if self.pinned else _("Pin"))
-        act_hide = menu.addAction(_("Hide to tray"))
-        act_top = menu.addAction(_("Always on top / bottom"))
-        act_top.setCheckable(True)
-        act_top.setChecked(self.on_top)
-        act_auto = menu.addAction(_("Start on login"))
-        act_auto.setCheckable(True)
-        act_auto.setChecked(self.autostart)
+        hide = menu.addAction(_("Hide to tray"))
+        hide.triggered.connect(lambda _checked=False: self.hide())
+        menu.addSeparator()
+        top = menu.addAction(_("Always on top"))
+        top.setCheckable(True)
+        top.setChecked(self.on_top)
+        top.triggered.connect(lambda _checked=False: self.toggle_on_top())
+        pin = menu.addAction(_("Pin"))
+        pin.setCheckable(True)
+        pin.setChecked(self.pinned)
+        pin.triggered.connect(lambda _checked=False: self.toggle_pin())
+        auto = menu.addAction(_("Start on login"))
+        auto.setCheckable(True)
+        auto.setChecked(self.autostart)
+        auto.triggered.connect(lambda _checked=False: self.toggle_autostart())
         menu.addMenu(self._make_language_menu(menu))
         menu.addSeparator()
-        act_about = menu.addAction(_("About"))
-        act_quit = menu.addAction(_("Exit"))
-        chosen = menu.exec(self.mapToGlobal(pos))
-        if chosen == act_pin:
-            self.toggle_pin()
-        elif chosen == act_hide:
-            self.hide()
-        elif chosen == act_top:
-            self.toggle_on_top()
-        elif chosen == act_auto:
-            self.toggle_autostart()
-        elif chosen == act_about:
-            self._show_about()
-        elif chosen == act_quit:
-            self._quit()
+        about = menu.addAction(_("About"))
+        about.triggered.connect(lambda _checked=False: self._show_about())
+        quit_action = menu.addAction(_("Exit"))
+        quit_action.triggered.connect(lambda _checked=False: self._quit())
+        return menu
+
+    def _show_context_menu(self, pos):
+        self._build_context_menu().exec(self.mapToGlobal(pos))
 
     # ---------------- system tray ----------------
     def _build_tray(self):
@@ -1628,11 +1772,13 @@ class PulseWidget(QWidget):
         menu = QMenu()
         self.act_show = QAction(_("Show / Hide"), menu)
         self.act_show.triggered.connect(self._toggle_visible)
-        self.act_top = QAction(_("Always on top / bottom"), menu)
+        self.act_top = QAction(_("Always on top"), menu)
         self.act_top.setCheckable(True)
         self.act_top.setChecked(self.on_top)
         self.act_top.triggered.connect(self.toggle_on_top)
-        self.act_pin = QAction(_("Toggle Pin"), menu)
+        self.act_pin = QAction(_("Pin"), menu)
+        self.act_pin.setCheckable(True)
+        self.act_pin.setChecked(self.pinned)
         self.act_pin.triggered.connect(self.toggle_pin)
         self.act_auto = QAction(_("Start on login"), menu)
         self.act_auto.setCheckable(True)
@@ -1644,6 +1790,7 @@ class PulseWidget(QWidget):
         self.act_quit.triggered.connect(self._quit)
         self.tray_lang_menu = self._make_language_menu(menu)
         menu.addAction(self.act_show)
+        menu.addSeparator()
         menu.addAction(self.act_top)
         menu.addAction(self.act_pin)
         menu.addAction(self.act_auto)

@@ -48,11 +48,11 @@ def test_about_dialog_is_locked_and_large(about):
     assert about.height() >= 400
 
 
-def test_about_dialog_shows_name_and_version_on_one_line(about):
-    text = about.version_label.text()
-    assert pm.APP_NAME in text
-    assert pm.APP_VERSION in text
-    assert "\n" not in text
+def test_about_dialog_shows_name_and_version(about):
+    assert about.name_label.text() == pm.APP_NAME
+    assert pm.APP_VERSION in about.version_label.text()
+    assert "\n" not in about.name_label.text()
+    assert "\n" not in about.version_label.text()
 
 
 def test_about_dialog_has_a_github_button(about):

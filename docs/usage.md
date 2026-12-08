@@ -11,7 +11,7 @@ remembered across launches.
 | Resize it | Drag any of the four corners |
 | Zoom it | Ctrl + mouse wheel (eased, 10 % per notch) |
 | Pin / lock position | Click the pin button (locks moving; corner resizing still works) |
-| Float above / desktop layer | Right-click the widget or tray icon → "Always on top / bottom" (checked = floats above; default on) |
+| Float above / desktop layer | Right-click the widget or tray icon → "Always on top" (checked = floats above; default on) |
 | Hide to tray | Click ✕ |
 | Show / hide again | Click the tray icon (on macOS, use the menu's **Show / Hide**) |
 | About / GitHub | Right-click the widget or tray icon → About (version + fork link) |

@@ -3,17 +3,14 @@
   "Hide to tray": "Hide to tray",
   "Language": "Language",
   "Show / Hide": "Show / Hide",
-  "Always on top / bottom": "Always on top / bottom",
-  "Toggle Pin": "Toggle Pin",
+  "Always on top": "Always on top",
   "Start on login": "Start on login",
   "Exit": "Exit",
   "{app} is already running.\nCheck your system tray.": "{app} is already running.\nCheck your system tray.",
   "Unpin — allow dragging": "Unpin — allow dragging",
   "Pin — lock position": "Pin — lock position",
-  "Unpin": "Unpin",
   "Pin": "Pin",
   "About": "About",
-  "Version {version}": "Version {version}",
   "Close": "Close",
   "Open the GitHub repository": "Open the GitHub repository"
 }

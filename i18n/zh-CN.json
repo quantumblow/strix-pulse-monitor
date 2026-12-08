@@ -3,17 +3,14 @@
   "Hide to tray": "隐藏到托盘",
   "Language": "语言",
   "Show / Hide": "显示 / 隐藏",
-  "Always on top / bottom": "置顶 / 置底",
-  "Toggle Pin": "切换固定",
+  "Always on top": "始终置顶",
   "Start on login": "登录时自启动",
   "Exit": "退出",
   "{app} is already running.\nCheck your system tray.": "{app} 已在运行。\n请检查系统托盘。",
   "Unpin — allow dragging": "取消固定 — 允许拖动",
   "Pin — lock position": "固定 — 锁定位置",
-  "Unpin": "取消固定",
   "Pin": "固定",
   "About": "关于",
-  "Version {version}": "版本 {version}",
   "Close": "关闭",
   "Open the GitHub repository": "打开 GitHub 仓库"
 }

@@ -117,7 +117,7 @@ Requires `python3-psutil` and **PySide6** (`python3-pyside6.*` or
 | Resize | Drag any corner (proportional; opposite corner anchored) |
 | Fine zoom | Ctrl + mouse wheel, 10% per notch, 0.5×–4× |
 | Pin / lock | Click the pin button (locks moving; corners still resize) |
-| On top / desktop layer | Right-click the card or tray/menu-bar icon → **Always on top / bottom** |
+| On top / desktop layer | Right-click the card or tray/menu-bar icon → **Always on top** (checked = floats above, unchecked = desktop layer) |
 | Hide | Click ✕ |
 | Show / hide | Click the tray icon (on macOS, use the menu's **Show / Hide**) |
 | About / GitHub | Right-click the card or tray icon → **About** |

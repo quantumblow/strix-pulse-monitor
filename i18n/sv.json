@@ -3,17 +3,14 @@
   "Hide to tray": "Dölj till systemfältet",
   "Language": "Språk",
   "Show / Hide": "Visa / Dölj",
-  "Always on top / bottom": "Alltid överst / underst",
-  "Toggle Pin": "Växla fäst",
+  "Always on top": "Alltid överst",
   "Start on login": "Starta vid inloggning",
   "Exit": "Avsluta",
   "{app} is already running.\nCheck your system tray.": "{app} körs redan.\nKontrollera systemfältet.",
   "Unpin — allow dragging": "Lossa — tillåt dragning",
   "Pin — lock position": "Fäst — lås position",
-  "Unpin": "Lossa",
   "Pin": "Fäst",
   "About": "Om",
-  "Version {version}": "Version {version}",
   "Close": "Stäng",
   "Open the GitHub repository": "Öppna GitHub-repositoriet"
 }

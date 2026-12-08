@@ -3,17 +3,14 @@
   "Hide to tray": "Réduire dans la barre d'état système",
   "Language": "Langue",
   "Show / Hide": "Afficher / Masquer",
-  "Always on top / bottom": "Toujours devant / derrière",
-  "Toggle Pin": "Basculer l'épinglage",
+  "Always on top": "Toujours au premier plan",
   "Start on login": "Démarrer à la connexion",
   "Exit": "Quitter",
   "{app} is already running.\nCheck your system tray.": "{app} est déjà en cours d'exécution.\nVérifiez votre barre d'état système.",
   "Unpin — allow dragging": "Désépingler — autoriser le déplacement",
   "Pin — lock position": "Épingler — verrouiller la position",
-  "Unpin": "Désépingler",
   "Pin": "Épingler",
   "About": "À propos",
-  "Version {version}": "Version {version}",
   "Close": "Fermer",
   "Open the GitHub repository": "Ouvrir le dépôt GitHub"
 }

@@ -3,17 +3,14 @@
   "Hide to tray": "In Infobereich minimieren",
   "Language": "Sprache",
   "Show / Hide": "Anzeigen / Ausblenden",
-  "Always on top / bottom": "Immer im Vordergrund / Hintergrund",
-  "Toggle Pin": "Anheften umschalten",
+  "Always on top": "Immer im Vordergrund",
   "Start on login": "Bei der Anmeldung starten",
   "Exit": "Beenden",
   "{app} is already running.\nCheck your system tray.": "{app} wird bereits ausgeführt.\nÜberprüfen Sie Ihren Infobereich.",
   "Unpin — allow dragging": "Lösen — Verschieben erlauben",
   "Pin — lock position": "Anheften — Position sperren",
-  "Unpin": "Lösen",
   "Pin": "Anheften",
   "About": "Über",
-  "Version {version}": "Version {version}",
   "Close": "Schließen",
   "Open the GitHub repository": "GitHub-Repository öffnen"
 }

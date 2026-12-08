@@ -3,17 +3,14 @@
   "Hide to tray": "Minimizar a la bandeja",
   "Language": "Idioma",
   "Show / Hide": "Mostrar / Ocultar",
-  "Always on top / bottom": "Siempre delante / detrás",
-  "Toggle Pin": "Alternar fijado",
+  "Always on top": "Siempre visible",
   "Start on login": "Iniciar al iniciar sesión",
   "Exit": "Salir",
   "{app} is already running.\nCheck your system tray.": "{app} ya se está ejecutando.\nRevise la bandeja del sistema.",
   "Unpin — allow dragging": "Desanclar — permitir arrastrar",
   "Pin — lock position": "Anclar — bloquear posición",
-  "Unpin": "Desanclar",
   "Pin": "Anclar",
   "About": "Acerca de",
-  "Version {version}": "Versión {version}",
   "Close": "Cerrar",
   "Open the GitHub repository": "Abrir el repositorio de GitHub"
 }

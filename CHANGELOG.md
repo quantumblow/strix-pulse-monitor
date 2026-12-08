@@ -24,6 +24,17 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
   run registers `pythonw.exe` plus the script (matching the Linux/macOS
   entries) instead of removing the Run value.
 
+### Changed
+- **About card** — rebuilt as an instrument-panel poster: a painted PULSE
+  wordmark with a cyan→violet gradient and halo, HUD corner brackets, an
+  accent hairline, a monospace version chip, a licence tag and an outlined
+  Close button. Still a fixed-size card; the name and version moved to
+  distinct labels so the typography has a real hierarchy.
+- **Menus** — **Pin** is now a checkable entry in the tray menu (it toggled
+  silently before, showing no state), **Always on top / bottom** became the
+  clearer **Always on top**, and the tray and widget menus now share the same
+  grouping and order. All 13 locales updated for the renamed entry.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added
