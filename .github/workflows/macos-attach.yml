@@ -1,0 +1,114 @@
+name: Attach macOS DMG
+
+# Recovery path for a release that shipped without its .dmg (for example when
+# the macOS job in release.yml was cancelled by GitHub arm64 runner capacity).
+# Builds the DMG from the release tag and attaches it, refreshing SHA256SUMS.
+#
+# Usage: Actions -> Attach macOS DMG -> Run workflow -> tag (e.g. v1.1.1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and attach the .dmg to (e.g. v1.1.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: attach-macos-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    name: Build & attach .dmg
+    runs-on: macos-15
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check the release exists
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release '$TAG' does not exist; run the Release workflow first."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Require an Apple Silicon runner
+        run: |
+          arch="$(uname -m)"
+          echo "runner arch: $arch"
+          if [ "$arch" != "arm64" ]; then
+            echo "::error::Expected an arm64 macOS runner, got $arch."
+            exit 1
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build .app + DMG
+        run: |
+          VERSION="${TAG#v}"
+          echo "Building macOS ${VERSION} from tag ${TAG}"
+          bash macos/build.sh "$VERSION"
+          ls -l macos/dist/*.dmg
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg-${{ inputs.tag }}
+          path: macos/dist/*.dmg
+          if-no-files-found: error
+
+      - name: Attach the DMG and refresh SHA256SUMS
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          DMG="macos/dist/Strix-Pulse-Monitor-${VERSION}.dmg"
+          if [ ! -f "$DMG" ]; then
+            echo "::error::$DMG was not produced"
+            exit 1
+          fi
+          name="$(basename "$DMG")"
+          work="$(mktemp -d)"
+
+          # SHA256SUMS covers bare filenames; replace any stale line for this DMG.
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS --dir "$work" --clobber
+          ( cd macos/dist && shasum -a 256 "$name" ) > "$work/dmg.sha"
+          grep -vF "  $name" "$work/SHA256SUMS" > "$work/SHA256SUMS.new" || true
+          cat "$work/dmg.sha" >> "$work/SHA256SUMS.new"
+          LC_ALL=C sort -k2 "$work/SHA256SUMS.new" > "$work/SHA256SUMS"
+
+          gh release upload "$TAG" "$DMG" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "$work/SHA256SUMS" --repo "$GITHUB_REPOSITORY" --clobber
+          cat "$work/SHA256SUMS"
+
+          # Leave a trace in the release notes without duplicating it on re-runs.
+          body="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          if ! grep -qF "macOS DMG attached" <<< "$body"; then
+            {
+              printf '%s\n\n' "$body"
+              printf -- '---\n\n'
+              printf '**macOS DMG attached** `%s` on %s (Attach macOS DMG workflow).\n' \
+                "$name" "$(date -u +%Y-%m-%d)"
+            } > "$work/body.md"
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$work/body.md"
+          fi
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Attach macOS DMG: ${{ job.status }}"
+            echo ""
+            echo "- tag: \`$TAG\`"
+            echo "- run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"

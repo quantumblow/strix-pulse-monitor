@@ -116,6 +116,21 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: staging
+      - name: Check that every platform produced its artifact
+        run: |
+          if compgen -G "staging/macos/*.dmg" > /dev/null; then
+            echo "macOS DMG: present"
+            exit 0
+          fi
+          echo "::warning title=macOS DMG missing::The macOS job produced no .dmg, so this release publishes Windows/Linux only. Recover with Actions -> Attach macOS DMG, tag ${GITHUB_REF_NAME}."
+          {
+            echo "### :warning: macOS DMG missing"
+            echo ""
+            echo "The \`macos\` job in run [$GITHUB_RUN_ID]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) produced no artifact,"
+            echo "so this release ships Windows and Linux only."
+            echo ""
+            echo "Recover with **Actions -> Attach macOS DMG -> Run workflow**, tag \`${GITHUB_REF_NAME}\`."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Flatten + generate SHA256SUMS (all platforms)
         run: |
           mkdir -p dist
