@@ -1395,8 +1395,16 @@ class PulseWidget(QWidget):
         self.gpu_bar.set(g, gpu_txt)
 
         vm = psutil.virtual_memory()
-        self.ram_bar.set(vm.percent,
-                         f"{human_gb(vm.used)}/{human_gb(vm.total)}G")
+        # One figure drives bar, text and tooltip.  psutil's vm.used is
+        # active+wired, which cannot see the memory compressor, so it read
+        # ~1.4G low against Activity Monitor on macOS; its vm.percent has
+        # the opposite bias (counts purgeable/speculative pages as used),
+        # which is what originally stretched the bar to 60% for 8/16G.
+        # The seam returns Activity Monitor's "Memory Used" there and
+        # psutil's vm.used elsewhere.
+        used = platform_support.memory_used_bytes()
+        ram_pct = used / vm.total * 100.0 if vm.total else 0.0
+        self.ram_bar.set(ram_pct, f"{human_gb(used)}/{human_gb(vm.total)}G")
 
         total, used = platform_support.disk_usage_totals()
         if total:
@@ -1426,7 +1434,7 @@ class PulseWidget(QWidget):
         else:
             gpu_tip = f"GPU {g:.0f}%"
         self.tray.setToolTip(
-            f"{APP_NAME}\nCPU {cpu:.0f}%   RAM {vm.percent:.0f}%\n"
+            f"{APP_NAME}\nCPU {cpu:.0f}%   RAM {ram_pct:.0f}%\n"
             f"{gpu_tip}\n"
             f"▼ {human_speed(down).strip()}   ▲ {human_speed(up).strip()}")
 

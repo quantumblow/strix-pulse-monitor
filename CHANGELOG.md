@@ -5,6 +5,24 @@ All notable changes to Strix Pulse Monitor are documented here. Format:
 
 ## [Unreleased]
 
+### Fixed
+- **RAM bar disagreed with its own text — and both read low against
+  Activity Monitor.** The fill used psutil's `vm.percent`
+  (`(total - available)/total`, which counts purgeable/speculative pages
+  as used) while the label showed `vm.used` (active+wired), so 8G/16G
+  drew a ~60% bar — and `vm.used` cannot see the memory compressor, so
+  a unified view still read ~1.4G low. Bar, text and tooltip now derive
+  from one platform seam: on macOS it parses `vm_stat` and reports
+  anonymous + wired + compressor-occupied bytes — the same figure
+  Activity Monitor's "Memory Used" shows; Windows/Linux keep psutil's
+  `vm.used`.
+- **macOS: DISK row showed the sealed system volume instead of the disk.**
+  `disk_usage_totals()` summed statfs `used`, which for the root APFS
+  mount counts only the read-only system snapshot (a few GB), while the
+  data volume holding the real files was skipped. On macOS the row now
+  uses `total - free` (statfs f_bavail is the shared container free pool),
+  matching Disk Utility's container usage. Linux/Windows are unchanged.
+
 ## [1.1.1] - 2026-12-08
 
 ### Fixed

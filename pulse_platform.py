@@ -423,10 +423,14 @@ def cpu_freq_text() -> str:
 def disk_usage_totals() -> tuple[float, float]:
     """Sum of mounted local filesystems, in bytes.
 
-    On macOS the APFS data volume is mounted at /System/Volumes/Data and
-    reports the same container capacity as "/", so counting both would
-    double the displayed total.  System helper volumes are skipped; /Volumes
-    external disks are still included.
+    On macOS every volume of the boot APFS container reports the same
+    capacity as "/" (counting both would double the displayed total), so
+    helper volumes are skipped.  statfs ``used`` for a mount only counts
+    that volume's own blocks though: "/" is the sealed system volume (a
+    few GB) while the data volume holds the real files.  All volumes of a
+    container share one free pool (statfs f_bavail, exposed as ``free``),
+    so ``total - free`` at any mount is the whole-container usage — the
+    number Disk Utility shows.
     """
     total = used = 0.0
     for part in psutil.disk_partitions(all=False):
@@ -439,8 +443,81 @@ def disk_usage_totals() -> tuple[float, float]:
         except (PermissionError, OSError):
             continue
         total += du.total
-        used += du.used
+        if IS_MACOS:
+            # sdiskusage.free is statfs f_bavail, which for an APFS mount
+            # is the whole container's free pool shared with every volume.
+            used += du.total - du.free
+        else:
+            used += du.used
     return total, used
+
+
+# ---------------------------------------------------------------------------
+# Memory
+# ---------------------------------------------------------------------------
+# psutil's vm.used on macOS is active+wired from HOST_VM_INFO; it cannot
+# see the memory compressor, so it reports the RAM row low against
+# Activity Monitor.  vm_stat prints the decomposed Mach counters and is
+# cheap to run (~2ms); Apple's "Memory Used" sums up as
+# anonymous + wired + compressor-occupied pages.
+VM_STAT = "/usr/bin/vm_stat"
+
+_VM_PAGE_SIZE = re.compile(r"page size of (\d+) bytes")
+_VM_ANON = re.compile(r"^Anonymous pages:\s*(\d+)\.", re.M)
+_VM_WIRED = re.compile(r"^Pages wired down:\s*(\d+)\.", re.M)
+_VM_COMPRESSOR = re.compile(r"^Pages occupied by compressor:\s*(\d+)\.", re.M)
+
+
+def parse_vm_stat_used_bytes(output: str) -> int | None:
+    """Anonymous + wired + compressor-occupied pages as bytes, or None.
+
+    "Pages stored in compressor" (count before compression) is deliberately
+    ignored; "occupied by compressor" is the actual on-RAM footprint.
+    The page size is taken from the header line — Apple Silicon reports
+    16K pages, Intel 4K — never hardcoded.
+    """
+    text = output or ""
+    page = _VM_PAGE_SIZE.search(text)
+    if not page:
+        return None
+    try:
+        size = int(page.group(1))
+        pages = sum(int(rx.search(text).group(1))
+                    for rx in (_VM_ANON, _VM_WIRED, _VM_COMPRESSOR))
+    except (AttributeError, ValueError):
+        return None
+    if size <= 0 or pages < 0:
+        return None
+    return size * pages
+
+
+def read_mac_memory_used_bytes() -> int | None:
+    """Activity-Monitor-style used memory via vm_stat, or None on failure."""
+    if not (IS_MACOS and os.path.isfile(VM_STAT)):
+        return None
+    try:
+        out = subprocess.run([VM_STAT], capture_output=True, text=True,
+                              timeout=2)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return parse_vm_stat_used_bytes(out.stdout)
+
+
+def memory_used_bytes() -> int:
+    """Physical memory in use (bytes).
+
+    On macOS this matches Activity Monitor's "Memory Used" (app memory +
+    wired + compressed) from vm_stat, soft-falling back to psutil's own
+    figure when vm_stat is unavailable.  Windows/Linux keep psutil's
+    ``vm.used``.
+    """
+    if IS_MACOS:
+        mac = read_mac_memory_used_bytes()
+        if mac is not None:
+            return mac
+    return psutil.virtual_memory().used
 
 
 # macOS virtual interfaces: loopback, VPN tunnels, AirDrop/AWDL, Low Latency,
