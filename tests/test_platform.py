@@ -124,12 +124,103 @@ def test_macos_disk_totals_skip_apfs_system_volumes(monkeypatch):
 
     def fake_usage(mountpoint):
         seen.append(mountpoint)
-        return SimpleNamespace(total=100, used=40)
+        if mountpoint == "/":
+            # Sealed system volume: statfs 'used' is only its own 10G
+            # while the container has 39G free of 460G.
+            return SimpleNamespace(total=460, used=10, free=39)
+        # Plain external disk: du.used and total-free agree.
+        return SimpleNamespace(total=100, used=40, free=60)
 
     monkeypatch.setattr(pp.psutil, "disk_usage", fake_usage)
     total, used = pp.disk_usage_totals()
     assert seen == ["/", "/Volumes/External"]
-    assert (total, used) == (200, 80)
+    # Container accounting: (460-39) + (100-60), not statfs per-volume used.
+    assert (total, used) == (560, 461)
+
+
+def test_disk_totals_off_macos_use_statfs_used(monkeypatch):
+    parts = [SimpleNamespace(mountpoint="/", fstype="ext4", opts="rw")]
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    monkeypatch.setattr(pp.psutil, "disk_partitions",
+                        lambda all=False: parts)
+    monkeypatch.setattr(pp.psutil, "disk_usage",
+                        lambda mp: SimpleNamespace(total=100, used=40,
+                                                   free=60))
+    assert pp.disk_usage_totals() == (100, 40)
+
+
+# Real vm_stat shapes (16K pages on Apple Silicon, 4K on Intel); the counts
+# are trimmed to the lines the parser needs plus realistic distractors.
+_VM_STAT_16K = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                                3877.
+Pages active:                            388077.
+Pages inactive:                          385774.
+Pages speculative:                         1091.
+Pages throttled:                              0.
+"Translation faults":                  17046106.
+Pages wired down:                        127656.
+Pages purgeable:                           1254.
+File-backed pages:                       424618.
+Anonymous pages:                         350324.
+Pages stored in compressor:            271687.
+Pages occupied by compressor:            102471.
+Compressions:                          427629.
+Pageins:                                1458167.
+Pageouts:                                  8717.
+"""
+
+_VM_STAT_4K = """Mach Virtual Memory Statistics: (page size of 4096 bytes)
+Pages free:                               1000.
+Pages wired down:                            50.
+Anonymous pages:                            100.
+Pages purgeable:                              2.
+Pages stored in compressor:               999999.
+Pages occupied by compressor:                 25.
+"""
+
+
+def test_parse_vm_stat_sums_anon_wired_compressor_16k_pages():
+    assert pp.parse_vm_stat_used_bytes(_VM_STAT_16K) \
+        == (350324 + 127656 + 102471) * 16384
+
+
+def test_parse_vm_stat_respects_4k_page_size_header():
+    # 'Pages stored in compressor' must not leak into the sum.
+    assert pp.parse_vm_stat_used_bytes(_VM_STAT_4K) == (100 + 50 + 25) * 4096
+
+
+@pytest.mark.parametrize("text", [
+    _VM_STAT_16K.replace("Pages occupied by compressor:            102471.\n",
+                          ""),      # compressor key missing
+    _VM_STAT_16K.replace("Mach Virtual Memory Statistics: "
+                          "(page size of 16384 bytes)", "nonsense"),  # no header
+    "",
+    None,
+])
+def test_parse_vm_stat_bad_input_returns_none(text):
+    assert pp.parse_vm_stat_used_bytes(text) is None
+
+
+def test_memory_used_bytes_macos_prefers_vm_stat(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp, "read_mac_memory_used_bytes",
+                        lambda: 9_510_109_184)
+    assert pp.memory_used_bytes() == 9_510_109_184
+
+
+def test_memory_used_bytes_macos_falls_back_to_psutil(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", True)
+    monkeypatch.setattr(pp, "read_mac_memory_used_bytes", lambda: None)
+    monkeypatch.setattr(pp.psutil, "virtual_memory",
+                        lambda: SimpleNamespace(used=123))
+    assert pp.memory_used_bytes() == 123
+
+
+def test_memory_used_bytes_off_macos_uses_psutil(monkeypatch):
+    monkeypatch.setattr(pp, "IS_MACOS", False)
+    monkeypatch.setattr(pp.psutil, "virtual_memory",
+                        lambda: SimpleNamespace(used=456))
+    assert pp.memory_used_bytes() == 456
 
 
 def test_macos_net_totals_exclude_virtual_interfaces(monkeypatch):
