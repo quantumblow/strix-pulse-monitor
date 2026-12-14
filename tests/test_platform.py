@@ -171,6 +171,7 @@ Pageouts:                                  8717.
 
 _VM_STAT_4K = """Mach Virtual Memory Statistics: (page size of 4096 bytes)
 Pages free:                               1000.
+Pages active:                              200.
 Pages wired down:                            50.
 Anonymous pages:                            100.
 Pages purgeable:                              2.
@@ -179,19 +180,23 @@ Pages occupied by compressor:                 25.
 """
 
 
-def test_parse_vm_stat_sums_anon_wired_compressor_16k_pages():
+def test_parse_vm_stat_sums_active_wired_compressor_16k_pages():
+    # 'Anonymous pages' stays in the fixture as a distractor: the basis
+    # is 'Pages active' (recently used, any backing) + wired + compressor.
     assert pp.parse_vm_stat_used_bytes(_VM_STAT_16K) \
-        == (350324 + 127656 + 102471) * 16384
+        == (388077 + 127656 + 102471) * 16384
 
 
 def test_parse_vm_stat_respects_4k_page_size_header():
     # 'Pages stored in compressor' must not leak into the sum.
-    assert pp.parse_vm_stat_used_bytes(_VM_STAT_4K) == (100 + 50 + 25) * 4096
+    assert pp.parse_vm_stat_used_bytes(_VM_STAT_4K) == (200 + 50 + 25) * 4096
 
 
 @pytest.mark.parametrize("text", [
     _VM_STAT_16K.replace("Pages occupied by compressor:            102471.\n",
                           ""),      # compressor key missing
+    _VM_STAT_16K.replace("Pages active:                            388077.\n",
+                          ""),      # active key missing
     _VM_STAT_16K.replace("Mach Virtual Memory Statistics: "
                           "(page size of 16384 bytes)", "nonsense"),  # no header
     "",

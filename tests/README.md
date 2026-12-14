@@ -76,10 +76,12 @@ python3 pulse_monitor.py
    works; **Start on login** writes the LaunchAgent plist.
 6. **Retina** — at default and scaled resolutions the card and text are sharp;
    no double shadow or black corners.
-7. **Data** — compare CPU/RAM/disk/network with Activity Monitor; the disk total
-   is one APFS container (not twice); VPN traffic is not double-counted. GPU
-   shows a percentage under Metal load and **N/A** when `ioreg` has no
-   `Device Utilization %`.
+7. **Data** — CPU/RAM/disk/network against the platform's own tools: RAM is
+   the active+wired+compressed figure from `vm_stat` (other monitors' in-use
+   number; Activity Monitor's own "Memory Used" counts differently, expect a
+   small divergence); the disk total is one APFS container (not twice); VPN
+   traffic is not double-counted. GPU shows a percentage under Metal load and
+   **N/A** when `ioreg` has no `Device Utilization %`.
 8. **LaunchAgent** — log out/in with **Start on login** enabled; the widget
    starts. Disable it and confirm the plist is removed.
 9. **Gatekeeper** — download the DMG in a fresh user account; the documented

@@ -21,9 +21,9 @@ source; build the `.app` below for the menu-bar-only experience.
 ## Build the app
 
 ```bash
-./macos/build.sh 1.1.1
+./macos/build.sh 1.1.2
 # -> macos/dist/Strix Pulse Monitor.app
-# -> macos/dist/Strix-Pulse-Monitor-1.1.1.dmg
+# -> macos/dist/Strix-Pulse-Monitor-1.1.2.dmg
 ```
 
 The script installs PySide6 and PyInstaller into the active Python
@@ -47,10 +47,15 @@ require it.
 
 ## What works on macOS
 
-- CPU, RAM and network rates via psutil.
-- Disk usage: the APFS data volume (`/System/Volumes/Data`) is skipped so the
-  boot container is not counted twice; external volumes under `/Volumes` are
-  included.
+- CPU and network rates via psutil. RAM is reported from `vm_stat`
+  (active + wired + compressed bytes) — the in-use figure other system
+  monitors show; simple sums overshoot by counting inactive app pages, and
+  psutil's own figure cannot see the memory compressor.  Both fall back to
+  psutil if `vm_stat` is unavailable.
+- Disk usage: helper volumes under `/System/Volumes` are skipped so the boot
+  container is not counted twice. Each mount reports the container usage via
+  `total - free` (statfs `f_bavail` is the shared free pool) — the figure
+  Disk Utility shows. External volumes under `/Volumes` are included.
 - GPU utilisation: read from `ioreg`'s `IOAccelerator` statistics without root.
   This is an undocumented, poll-based source; if the key is unavailable the row
   degrades to **N/A**. Apple Silicon uses unified memory: when the registry

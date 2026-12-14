@@ -42,7 +42,11 @@ remembered across launches.
 
 ## What the rows mean
 
-- **CPU / RAM / Storage** — percentage in use.
+- **CPU / RAM / Storage** — percentage in use. The bar, the label and the
+  tooltip share one source. On macOS the RAM row is the active + wired +
+  compressed figure from `vm_stat` (what other system monitors report as
+  in use) and the storage row equals Disk Utility's APFS container figure;
+  Windows and Linux use psutil's numbers.
 - **GPU** — utilisation (the bar) from NVIDIA/AMD plus VRAM used/total next to it,
   e.g. `8% 1.8/16G`; on macOS Apple Silicon it is utilisation plus the unified
   GPU memory allocation as used/total system RAM (not dedicated VRAM);

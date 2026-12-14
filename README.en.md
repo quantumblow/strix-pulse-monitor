@@ -45,6 +45,10 @@ the original, this fork adds:
   a single-instance guard prevents duplicates.
 - **GPU support**: NVIDIA / AMD / Windows performance counters / macOS `ioreg`,
   with a graceful **N/A** fallback.
+- **Consistent readouts**: the bar, its label and the tooltip share one
+  source; on macOS RAM is the active + wired + compressed figure from
+  `vm_stat` (compressed memory included) and storage matches Disk Utility
+  (APFS container accounting).  Windows/Linux keep the psutil figures.
 - **Offline and hardened**: no network, no telemetry, no admin rights. See
   [SECURITY.md](SECURITY.md).
 
@@ -162,6 +166,9 @@ window, still visible on the desktop but coverable by normal windows.
 
 See [CHANGELOG.md](CHANGELOG.md). Recent highlights:
 
+- **v1.1.2**: metric-basis fixes — every bar agrees with its label; on macOS
+  RAM is the active + wired + compressed figure from `vm_stat` and storage
+  matches Disk Utility (APFS container accounting).
 - **v1.1.0**: macOS (Apple Silicon) support, on-top by default, unified-memory
   GPU reading, app icon.
 - **v1.0.4**: About dialog, longer meter tracks.
@@ -172,7 +179,7 @@ See [CHANGELOG.md](CHANGELOG.md). Recent highlights:
 ## Security & privacy
 
 - No network connections; counters are read through local interfaces such as
-  `psutil`.
+  `psutil` and `vm_stat`.
 - No administrator rights; on macOS no Screen Recording, Accessibility or Input
   Monitoring permission is required.
 - Settings are validated and written atomically; GPU reads run on a daemon

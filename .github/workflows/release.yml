@@ -112,6 +112,8 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # Checked out for the release notes referenced by body_path below.
+      - uses: actions/checkout@v4
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -151,3 +153,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          body_path: docs/release-notes/${GITHUB_REF_NAME}.md

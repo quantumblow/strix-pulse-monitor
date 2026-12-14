@@ -38,7 +38,7 @@ development and testing.
 ## Build the app
 
 ```bash
-./macos/build.sh 1.1.1
+./macos/build.sh 1.1.2
 open "macos/dist/Strix Pulse Monitor.app"
 ```
 

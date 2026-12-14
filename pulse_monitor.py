@@ -61,7 +61,7 @@ import pulse_platform as platform_support
 # _("{app} is already running.", app=APP_NAME), keeping placeholder names
 # identical across all languages.
 APP_NAME = "Pulse Monitor"          # product name — brand, never translated
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 GITHUB_URL = "https://github.com/quantumblow/strix-pulse-monitor"
 ABOUT_SCALE = 1.5                   # About card is laid out at 1× then enlarged
 _TR = Translator()
@@ -1396,12 +1396,12 @@ class PulseWidget(QWidget):
 
         vm = psutil.virtual_memory()
         # One figure drives bar, text and tooltip.  psutil's vm.used is
-        # active+wired, which cannot see the memory compressor, so it read
-        # ~1.4G low against Activity Monitor on macOS; its vm.percent has
-        # the opposite bias (counts purgeable/speculative pages as used),
-        # which is what originally stretched the bar to 60% for 8/16G.
-        # The seam returns Activity Monitor's "Memory Used" there and
-        # psutil's vm.used elsewhere.
+        # active+wired, which cannot see the memory compressor (reads low);
+        # its vm.percent counts purgeable/speculative pages as used (reads
+        # high — the original 60%-bar bug); an anonymous-page sum also
+        # counts inactive app pages (reads high).  The seam returns the
+        # active+wired+compressed figure from vm_stat there and psutil's
+        # vm.used elsewhere.
         used = platform_support.memory_used_bytes()
         ram_pct = used / vm.total * 100.0 if vm.total else 0.0
         self.ram_bar.set(ram_pct, f"{human_gb(used)}/{human_gb(vm.total)}G")

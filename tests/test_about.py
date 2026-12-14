@@ -30,7 +30,7 @@ def about(qapp):
 
 def test_app_version_is_a_semver():
     assert re.fullmatch(r"\d+\.\d+\.\d+", pm.APP_VERSION)
-    assert pm.APP_VERSION == "1.1.1"
+    assert pm.APP_VERSION == "1.1.2"
 
 
 def test_about_links_to_the_project_fork():

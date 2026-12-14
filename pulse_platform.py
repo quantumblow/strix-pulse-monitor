@@ -456,23 +456,26 @@ def disk_usage_totals() -> tuple[float, float]:
 # Memory
 # ---------------------------------------------------------------------------
 # psutil's vm.used on macOS is active+wired from HOST_VM_INFO; it cannot
-# see the memory compressor, so it reports the RAM row low against
-# Activity Monitor.  vm_stat prints the decomposed Mach counters and is
-# cheap to run (~2ms); Apple's "Memory Used" sums up as
-# anonymous + wired + compressor-occupied pages.
+# see the memory compressor, so it reports the RAM row low against other
+# monitors.  The "in use" consensus across system monitors is
+# active + wired + compressor-occupied pages: recently-used pages (file or
+# anonymous) + kernel pages + the compressor's RAM footprint.  The
+# anonymous sum overshoots (it also counts inactive app pages), so the
+# active counter is the right base.
 VM_STAT = "/usr/bin/vm_stat"
 
 _VM_PAGE_SIZE = re.compile(r"page size of (\d+) bytes")
-_VM_ANON = re.compile(r"^Anonymous pages:\s*(\d+)\.", re.M)
+_VM_ACTIVE = re.compile(r"^Pages active:\s*(\d+)\.", re.M)
 _VM_WIRED = re.compile(r"^Pages wired down:\s*(\d+)\.", re.M)
 _VM_COMPRESSOR = re.compile(r"^Pages occupied by compressor:\s*(\d+)\.", re.M)
 
 
 def parse_vm_stat_used_bytes(output: str) -> int | None:
-    """Anonymous + wired + compressor-occupied pages as bytes, or None.
+    """Active + wired + compressor-occupied pages as bytes, or None.
 
-    "Pages stored in compressor" (count before compression) is deliberately
-    ignored; "occupied by compressor" is the actual on-RAM footprint.
+    "Pages occupied by compressor" is the actual on-RAM footprint (the
+    pre-compression "Pages stored in compressor" counter is deliberately
+    ignored), and "Pages active" counts recently-used pages of any backing.
     The page size is taken from the header line — Apple Silicon reports
     16K pages, Intel 4K — never hardcoded.
     """
@@ -483,7 +486,7 @@ def parse_vm_stat_used_bytes(output: str) -> int | None:
     try:
         size = int(page.group(1))
         pages = sum(int(rx.search(text).group(1))
-                    for rx in (_VM_ANON, _VM_WIRED, _VM_COMPRESSOR))
+                    for rx in (_VM_ACTIVE, _VM_WIRED, _VM_COMPRESSOR))
     except (AttributeError, ValueError):
         return None
     if size <= 0 or pages < 0:
@@ -492,7 +495,7 @@ def parse_vm_stat_used_bytes(output: str) -> int | None:
 
 
 def read_mac_memory_used_bytes() -> int | None:
-    """Activity-Monitor-style used memory via vm_stat, or None on failure."""
+    """In-use memory (active+wired+compressed) via vm_stat, or None on failure."""
     if not (IS_MACOS and os.path.isfile(VM_STAT)):
         return None
     try:
@@ -508,10 +511,10 @@ def read_mac_memory_used_bytes() -> int | None:
 def memory_used_bytes() -> int:
     """Physical memory in use (bytes).
 
-    On macOS this matches Activity Monitor's "Memory Used" (app memory +
-    wired + compressed) from vm_stat, soft-falling back to psutil's own
-    figure when vm_stat is unavailable.  Windows/Linux keep psutil's
-    ``vm.used``.
+    On macOS this is the active + wired + compressed figure from vm_stat —
+    the "in use" number other system monitors report — soft-falling back
+    to psutil's own figure when vm_stat is unavailable.  Windows/Linux keep
+    psutil's ``vm.used``.
     """
     if IS_MACOS:
         mac = read_mac_memory_used_bytes()
